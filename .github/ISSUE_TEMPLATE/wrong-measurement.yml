@@ -1,0 +1,37 @@
+name: Wrong measurement
+description: A size, weight, webbing count or position that doesn't match the real thing
+labels: [measurement]
+body:
+  - type: input
+    id: product
+    attributes:
+      label: Product
+      placeholder: Kantamus 40L, bought 2024
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong
+      placeholder: The top webbing row on the sides sits too high
+    validations:
+      required: true
+  - type: input
+    id: value
+    attributes:
+      label: What you measured
+      placeholder: 46.5 cm from the bottom seam to the top edge of the first row
+    validations:
+      required: true
+  - type: textarea
+    id: how
+    attributes:
+      label: How you measured it
+      description: Tape or calipers, from where to where, and whether the pack was full or empty.
+    validations:
+      required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: Photo
+      description: Straight on, with a tape measure in the picture if you can. Please use your own photo, and check it shows nothing private.

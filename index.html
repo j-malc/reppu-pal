@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#171715">
+<title>Reppu Pal</title>
+<meta name="description" content="Build a Savotta pack, duffel bag or belt in 3D: add pouches, move them around, change colors, and see volume, weight and size. Unofficial fan project.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Reppu Pal">
+<meta property="og:description" content="Build a Savotta pack, duffel bag or belt in 3D. Unofficial fan project.">
+<!-- SITE ADDRESS: the full address of the public site goes in front of preview.jpg on the next line.
+     It is needed only here. Change it if you host your own copy. -->
+<meta property="og:image" content="https://j-malc.github.io/reppu-pal/preview.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A loaded brown backpack with the words Reppu Pal, unofficial, for Savotta gear">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="claude:search" content="A 3D loadout planner for Savotta gear. Pick a Jääkäri, Kantamus, Kahakka or Niukka backpack, a Keikka duffel bag that opens, a Kukkaro, Suur-Kukkaro or Rintamus hip or chest pack, a belt or the Varjelus plate carrier. Add PALS pouches, or stick hook-backed trinket pouches and elastic organizers to a duffel's loop, drag them around, change colors and patches, and see volume, weight and size. A gear configurator with a dark charcoal and bone interface. Unofficial fan project.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23171715'/%3E%3Cpath d='M6 9h20M6 16h20M6 23h20' stroke='%23e9e5d8' stroke-width='4'/%3E%3C/svg%3E">
+<script>
+// Says so if the app can't start or carry on, instead of leaving a blank page.
+function notice(message) {
+  document.getElementById('notice').textContent = message;
+  document.documentElement.classList.toggle('stopped', !!message);
+}
+addEventListener('error', function (e) {
+  if (document.documentElement.classList.contains('started') || document.documentElement.classList.contains('stopped')) return;
+  if (e.target !== window && e.target.tagName !== 'SCRIPT') return;
+  notice(location.protocol === 'file:' ? 'Reppu Pal has to be opened from a web server, not as a file.'
+    : e.target === window ? 'Reppu Pal could not start. It may need a newer browser.' : 'Reppu Pal did not load. Check your connection and reload the page.');
+}, true);
+</script>
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="src/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "./vendor/three/build/three.module.js",
+    "three/addons/": "./vendor/three/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<p id="notice" role="alert"></p>
+<noscript><p>Reppu Pal needs JavaScript.</p><style>#app { display: none !important; } noscript p { padding: 40vh 24px; text-align: center; }</style></noscript>
+<div id="app" data-tab="">
+  <header id="bar">
+    <h1>Reppu Pal</h1>
+    <select id="pack-select" aria-label="Pack"></select>
+    <div class="bar-tools">
+      <button id="kits-btn" class="btn" aria-haspopup="dialog">Kits</button>
+      <button id="undo" class="icon" aria-label="Undo" title="Undo (Ctrl+Z)"><svg viewBox="0 0 20 20"><path d="M7 4 3 8l4 4M3.5 8H12a4.5 4.5 0 0 1 0 9H8"/></svg></button>
+      <button id="redo" class="icon" aria-label="Redo" hidden title="Redo (Ctrl+Y)"><svg viewBox="0 0 20 20"><path d="m13 4 4 4-4 4M16.5 8H8a4.5 4.5 0 0 0 0 9h4"/></svg></button>
+      <button id="photo" class="icon" aria-label="Take a picture" title="Take a picture"><svg viewBox="0 0 20 20"><path d="M2.5 6.5h3L7 4h6l1.500 2.500h3v10h-15zM10 14a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button>
+    </div>
+  </header>
+
+  <aside id="shelf" class="panel" aria-label="Add pouches">
+    <div id="shelf-list"></div>
+  </aside>
+
+  <main id="viewport">
+    <div id="toast" role="status" aria-live="polite"></div>
+    <div id="drop-hint" hidden>Remove</div>
+    <div id="actions" hidden role="toolbar" aria-label="Selected pouch">
+      <div id="sel-colors" class="swatches" role="radiogroup" aria-label="Pouch color"></div>
+      <div class="actions-row">
+        <button id="act-mirror" class="btn" title="Add a matching pouch on the other side (M)">Mirror</button>
+        <button id="act-turn" class="btn" title="Turn it on its side (T)">Turn</button>
+        <button id="act-remove" class="btn danger" title="Take it off (Delete)">Remove</button>
+      </div>
+    </div>
+  </main>
+
+  <aside id="panel" class="panel" aria-label="Loadout">
+    <section data-pane="loadout">
+      <dl id="totals"></dl>
+      <ul id="problems"></ul>
+      <div id="pouch-list"></div>
+      <button id="copy-list" class="btn wide" aria-live="polite">Copy packing list</button>
+      <details id="carry" class="pack-only"><summary></summary>
+        <div class="limit">
+          <input type="number" inputmode="decimal" min="1" id="lim-0" aria-label="Limit, first side in cm">
+          <span aria-hidden="true">×</span>
+          <input type="number" inputmode="decimal" min="1" id="lim-1" aria-label="Limit, second side in cm">
+          <span aria-hidden="true">×</span>
+          <input type="number" inputmode="decimal" min="1" id="lim-2" aria-label="Limit, third side in cm">
+          <span>cm</span>
+        </div>
+      </details>
+    </section>
+    <section data-pane="pack">
+      <div class="duffel-only">
+        <h3>Open</h3>
+        <div id="opens" class="checks" role="group" aria-label="Open"></div>
+      </div>
+      <div class="belt-only">
+        <h3>Size</h3>
+        <div id="belt-size" class="segmented full" role="radiogroup" aria-label="Belt size"></div>
+      </div>
+      <div class="worn-only">
+        <h3>Waist</h3>
+        <div class="waist"><input type="range" id="waist" aria-label="Waist in cm"><label><input type="number" inputmode="numeric" id="waist-num" aria-label="Waist in cm"> cm</label></div>
+      </div>
+      <div class="carrier-only">
+        <h3>Placard</h3>
+        <div id="placard" class="segmented full" role="radiogroup" aria-label="Placard"></div>
+        <h3>Add-ons</h3>
+        <div id="addons" class="checks" role="group" aria-label="Add-ons"></div>
+      </div>
+      <div class="belt-only">
+        <h3>Pad</h3>
+        <div id="belt-pad" class="segmented full" role="radiogroup" aria-label="Belt pad"></div>
+        <div id="pad-color-row"><h3>Pad color</h3><div id="pad-colors" class="swatches big" role="radiogroup" aria-label="Pad color"></div></div>
+        <h3>Harness</h3>
+        <div id="harness" class="segmented full" role="radiogroup" aria-label="Harness"></div>
+        <div id="harness-color-row"><h3>Harness color</h3><div id="harness-colors" class="swatches big" role="radiogroup" aria-label="Harness color"></div></div>
+      </div>
+      <h3>Color</h3>
+      <div id="pack-colors" class="swatches big" role="radiogroup" aria-label="Pack color"></div>
+      <div class="patched">
+      <h3 id="patch-title">Patch</h3>
+      <div id="patches" role="radiogroup" aria-label="Patch"></div>
+      <h3 id="routing-title">Lid straps</h3>
+      <div id="routing" class="segmented" role="radiogroup" aria-label="Lid straps"></div>
+      </div>
+      <details><summary>About</summary>
+        <p class="muted">An unofficial fan project. Not made by or affiliated with Savotta. Savotta and its product names belong to Finn-Savotta Oy.</p>
+        <p class="muted">Sizes, volumes and weights are Savotta's published figures. These are estimates:</p>
+        <ul id="estimates" class="muted"></ul>
+      </details>
+    </section>
+  </aside>
+
+  <nav id="tabs" aria-label="Sections">
+    <button data-tab="shelf"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add</button>
+    <button data-tab="loadout"><svg viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h9"/></svg>Loadout<span id="fit-badge" hidden></span></button>
+    <button data-tab="pack"><svg viewBox="0 0 24 24"><path d="M7 9a5 5 0 0 1 10 0v11H7zM10 4.500V3h4v1.500M7 13h10"/></svg><span id="pack-tab">Pack</span></button>
+  </nav>
+
+  <dialog id="picture" aria-labelledby="picture-title">
+    <form method="dialog" class="dialog-head"><h2 id="picture-title">Your kit</h2><button class="icon" aria-label="Close"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></form>
+    <img id="picture-img" alt="Picture of your loadout">
+    <div class="dialog-row"><button id="picture-save" class="btn primary">Save picture</button><button id="picture-share" class="btn">Share</button></div>
+  </dialog>
+
+  <dialog id="kits" aria-labelledby="kits-title">
+    <form method="dialog" class="dialog-head"><h2 id="kits-title">Saved kits</h2><button class="icon" aria-label="Close"><svg viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></svg></button></form>
+    <form id="kit-form"><input id="kit-name" type="text" maxlength="60" placeholder="Name" aria-label="Kit name" required><button class="btn primary">Save</button></form>
+    <ul id="kit-list"></ul>
+    <div class="dialog-row"><button id="share-link" class="btn" aria-live="polite">Share link</button><button id="reset" class="btn">Reset</button></div>
+  </dialog>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

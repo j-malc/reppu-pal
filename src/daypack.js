@@ -1,0 +1,326 @@
+// The small packs: Kahakka and Niukka. Shapes of their own that the bigger packs don't share, and
+// the frameless padded harness all three use. Units are cm, in pack coordinates.
+import * as THREE from 'three';
+import { PALS } from './gear.js';
+import { fabric, plain, webbingFor } from './materials.js';
+import { SoftBody, V3, box, ladderlock, lerp, mesh, pad, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
+import { acrossOf, cubicAt, facing, strapLoops } from './packharness.js';
+import { flapSurface, onFace, packBody } from './bodies.js';
+import { stitches, zipPull } from './pouches.js';
+import { buildHipBelt } from './hipbelt.js';
+
+const BACK = V3(0, 0, -1);
+const UP = V3(0, 1, 0);
+const DOWN = V3(0, -1, 0);
+const bez = (a, b, c, e, n) => Array.from({ length: n + 1 }, (_, k) => cubicAt(a, b, c, e, k / n));
+
+export function buildDayDetails(pk, ck, g) {
+  if (pk.style === 'niukka') niukka(pk, ck, g);
+  else kahakka(pk, ck, g);
+}
+
+// ---------------------------------------------------------------- Kahakka
+
+// Open-topped pleated pouch sewn to each side, shown empty and cinched flat.
+const pockets = new Map();
+export function sidePocket(pk, sx) {
+  const key = `${pk.name}|${sx}`;
+  if (pockets.has(key)) return pockets.get(key);
+  const { w, d } = pk.dims;
+  const { h } = pk.sidePockets;
+  const depth = d - 2.6;
+  const pleat = depth * 0.29;
+  const body = new SoftBody(2.8, h, depth, {
+    r: 1, crown: [0.35, 0.15, 0.2], wrinkle: 0.3, seed: 5 + sx, center: [sx * (w / 2 - 0.3), 0.6 + h / 2, 0],
+    warp: (q) => {
+      if (sx * q.x <= 0) return;
+      // Two folds running top to bottom.
+      q.x -= sx * 0.75 * Math.exp(-(((Math.abs(q.z) - pleat) / 0.42) ** 2)) * smooth((h / 2 + q.y) / 4);
+    },
+  });
+  pockets.set(key, body);
+  return body;
+}
+
+function kahakka(pk, ck, g) {
+  const { w, d } = pk.dims;
+  const h = pk.bodyH ?? pk.dims.h;
+  const body = packBody(pk);
+  const web = fabric(ck, 'web');
+  const tack = fabric(ck, 'tack');
+  const cloth = fabric(ck, 'lid');
+  const flap = flapSurface(pk);
+  const ys = [...new Set(pk.straps.filter((s) => s.type === 'compression').map((s) => s.y))];
+
+  for (const sx of [-1, 1]) {
+    // Binding tape over the seams at all four upright corners.
+    for (const sz of [-1, 1]) g.add(sewn((t) => body.eval(V3((sx * w) / 2, lerp(0.8, h - 1, t), (sz * d) / 2)), 1, 0, 0.2, web, 60));
+    const pocket = sidePocket(pk, sx);
+    const top = 0.6 + pk.sidePockets.h;
+    const out = (y, z) => (y < top - 0.8 ? pocket : body).eval(V3(sx * (w / 2 + 2), y, z));
+    g.add(pocket.mesh(fabric(ck, 'pack'), 0.42));
+    // Coated edge along its mouth.
+    const mouth = (d - 4.4) / 2;
+    g.add(sewn((t) => pocket.eval(V3(sx * (w / 2 + 2), top - 1, lerp(-mouth, mouth, t))), 1, 0, 0.12, plain('#2b2a26', 0.55), 60));
+    // Webbing from the bottom seam to the top, sewn down in short runs. The straps pass under it.
+    const y1 = h - 3.4;
+    const n = 90;
+    const lift = (k) => {
+      const y = lerp(1.4, y1, k / n);
+      const near = Math.max(...ys.map((s) => 1 - smooth((Math.abs(y - s) - 1.3) / 1.1)));
+      return 0.13 + 0.05 * Math.abs(Math.sin(y * 0.82)) + 0.5 * near;
+    };
+    const side = webbingFor(pk, ck, 'side');
+    g.add(sewn((t) => out(lerp(1.4, y1, t), 0), PALS.webbing, (k) => lift(k) - 0.12, lift, side, n));
+    if (pk.lid.fold) {
+      // It carries on up into the lid's edge.
+      const on = gusset(pk, flap, sx);
+      const mid = 4.2;
+      g.add(sewn((t) => (t < 0.1 ? out(y1 - 0.4 + 4 * t, 0) : on(mid, lerp(0.95, 0.08, (t - 0.1) / 0.9))), PALS.webbing, 0.05, 0.17, side, 20));
+    }
+    for (let y = 3.2; y < y1; y += 3.8) if (ys.every((s) => Math.abs(s - y) > 2)) g.add(sewn((t) => out(y + 0.18 * t, 0), 2.4, 0.05, 0.24, tack, 1));
+  }
+
+  if (pk.lid.fold) foldTop(pk, ck, g, flap);
+  else {
+    // Seam where the lid pocket ends, and its zip along the back edge.
+    const b = flap.yToB(pk.lid.seam);
+    g.add(sewn((t) => flap.at(b, lerp(-1, 1, t) * (flap.halfWidth(b) - 0.6)), 0.5, 0, 0.16, cloth, 50));
+    const e = flap.at(1.2, -w / 2 + 4);
+    zipPull(g, e.p.add(V3(0, 0.2, 0)), V3(0, 0.3, -1).normalize(), V3(1, 0, 0), ck);
+    // Lid straps carry on underneath, below the webbing rows.
+    for (const s of pk.straps) if (s.type === 'lid') g.add(sewn((t) => onFace(pk, 'bottom', s.u, lerp(d / 2 - 3, -d / 2 + 1, t)), PALS.webbing, 0, 0.1, webbingFor(pk, ck, 'lid'), 30));
+  }
+  // Zip under the hem on the front, with its pulls at one end.
+  if (pk.lid.fold) {
+    const y = pk.dims.h - pk.lid.drop;
+    for (const k of [0, 1]) {
+      const { p, n } = onFace(pk, 'front', -w * 0.3 + k * 1.1, y - 0.2);
+      zipPull(g, p.addScaledVector(n, 0.55), n, DOWN, ck, undefined, 0.9 - 0.15 * k);
+    }
+  }
+}
+
+// Side fabric of the Kahakka 15 gathered into its lid's edge: from the side panel (t = 1) up to the
+// binding (t = 0), all the way from under the roll to the front corner. b runs along the lid.
+function gusset(pk, flap, sx) {
+  const { w } = pk.dims;
+  const body = packBody(pk);
+  const x = sx * (flap.halfWidth(0) - 0.35);
+  return (b, t) => {
+    const e = flap.at(Math.max(0, b), x);
+    if (b < 0) e.p.z += b;
+    e.p.addScaledVector(e.n, -0.1);
+    // Level under the roll, then up onto the lid.
+    e.p.y -= 2.3 * (1 - smooth((b - 1.2) / 2));
+    // Down the side it runs out flat onto the panel.
+    const reach = lerp(4.2, 2.6, smooth((b - 9) / 6));
+    const low = body.eval(e.p.clone().setX(sx * (w / 2 + 2)).addScaledVector(e.n, -reach));
+    const p = e.p.lerp(low.p.addScaledVector(low.n, 0.05), t);
+    const pleat = Math.sin(b * 3.1 + 1.1 * Math.sin(b * 1.3 + sx)) + 0.5 * Math.sin(b * 5.3 + 2 * sx);
+    const full = smooth((b + 2.1) / 2) * smooth((flap.length + 0.2 - b) / 4);
+    p.x += sx * Math.sin(Math.PI * Math.min(1, t * 1.08)) * (0.42 + 0.13 * pleat * (1 - t)) * full;
+    return { p, n: V3(sx, 0, 0) };
+  };
+}
+
+// The Kahakka 15's front panel runs over the top and rolls up along the back edge, flat under two
+// buckles. The roll carries straight on from the lid.
+function foldTop(pk, ck, g, flap) {
+  const { d, h } = pk.dims;
+  const cloth = fabric(ck, 'lid');
+  const web = fabric(ck, 'web');
+  const start = flap.at(0, 0).p;
+  const [rz, ry] = [1.75, 0.95];
+  const N = 84;
+  const curl = Array.from({ length: N + 1 }, (_, k) => {
+    const a = (k / N) * Math.PI * 3.6;
+    const m = 1 - 0.17 * (a / Math.PI);
+    const n = V3(0, Math.cos(a) / ry, -Math.sin(a) / rz).normalize();
+    return { p: V3(0, start.y - ry + ry * m * Math.cos(a), start.z - rz * m * Math.sin(a)), n };
+  });
+  const strip = (x, width, inner, outer, m) => g.add(ribbon(curl.map((q) => q.p.clone().add(V3(x, 0, 0))), curl.map((q) => q.n), V3(1, 0, 0), width, inner, outer, m));
+  const half = flap.halfWidth(0);
+  strip(0, 2 * half - 0.5, -0.1, 0.02, cloth);
+  for (const sx of [-1, 1]) strip(sx * (half - 0.4), 0.95, -0.14, 0.12, web);
+
+  for (const sx of [-1, 1]) {
+    const on = gusset(pk, flap, sx);
+    const front = flap.length - 0.6;
+    g.add(sheet((a, c) => on(lerp(-2.1, front, sx > 0 ? 1 - a : a), 1 - c), 110, 12, 0, fabric(ck, 'pack')));
+  }
+
+  const buckleZ = start.z + 0.9;
+  for (const sx of [-1, 1]) {
+    const x = sx * 6;
+    const from = flap.yToB(39.4);
+    const path = Array.from({ length: 17 }, (_, k) => flap.at(lerp(from, buckleZ + 1.9 - start.z, k / 16), x));
+    g.add(ribbon(path.map((q) => q.p), path.map((q) => q.n), V3(1, 0, 0), PALS.webbing, 0.05, 0.22, web));
+    const clip = srBuckle(fabric(ck, 'hardware', pk.hardware), web);
+    clip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(1, 0, 0), V3(0, 0, -1), V3(0, 1, 0)));
+    clip.position.set(x, start.y + 0.12, buckleZ);
+    g.add(clip);
+    // Its other half comes up from the back, round the outside of the roll.
+    const down = bez(V3(x, start.y + 0.3, buckleZ - 1.9), V3(x, start.y + 0.35, start.z - 3.6), V3(x, start.y - 0.4, -d / 2 - 0.5), V3(x, h - 3.6, -d / 2 - 0.25), 16);
+    g.add(ribbon(down, facing(down, V3(1, 0, 0), V3(0, 1, -1)), V3(1, 0, 0), PALS.webbing, 0, 0.2, web));
+  }
+}
+
+// ---------------------------------------------------------------- Niukka
+
+// One soft shape: the main bag, and in front of it a slimmer pocket whose top slopes back.
+export function niukkaBody(pk) {
+  const { w, h, d } = pk.dims;
+  return new SoftBody(w, h, d, {
+    r: 3.4, crown: [0.5, 0.7, 0.8], wrinkle: 0.28, seed: 9, center: [0, h / 2, 0],
+    warp: (q) => {
+      const up = Math.max(0, (q.y - h / 2 + 9) / 9);
+      const front = smooth((q.z - 3.6) / 1.3);
+      q.x *= 1 - 0.1 * up * up - 0.06 * front;
+      if (q.y > 0) q.y -= 2.1 * front * (q.y / (h / 2)) ** 3;
+      if (q.z > 0) q.z -= 2.4 * Math.max(0, (q.y - 7) / (h / 2 - 7)) ** 2 * (q.z / (d / 2));
+    },
+  });
+}
+
+function niukka(pk, ck, g) {
+  const { w, h } = pk.dims;
+  const body = packBody(pk);
+  const cloth = fabric(ck, 'body');
+  const web = fabric(ck, 'web');
+  const tack = fabric(ck, 'tack');
+  // Around the bag from one bottom corner over the top to the other, at a given depth.
+  const R = 5;
+  const side = h - R - 1;
+  const arc = (Math.PI / 2) * R;
+  const flat = w - 2 * R;
+  const run = 2 * side + 2 * arc + flat;
+  const hoop = (z) => (t) => {
+    const s = (t - 0.5) * run;
+    const a = Math.abs(s);
+    const sg = Math.sign(s) || 1;
+    let [x, y] = [a, h];
+    if (a > flat / 2) {
+      const q = Math.min((a - flat / 2) / R, Math.PI / 2);
+      x = flat / 2 + R * Math.sin(q);
+      y = h - R * (1 - Math.cos(q)) - Math.max(0, a - flat / 2 - arc);
+    }
+    // Pushed outward so the nearest surface is always the outside one.
+    return body.eval(V3(sg * x * 1.02, y + 0.3, z));
+  };
+  // Clamshell zip under its cover strip.
+  g.add(sewn(hoop(1.9), 2.4, 0, 0.3, cloth, 170));
+  g.add(sewn(hoop(3.35), 0.45, 0, 0.12, plain('#1b1b1a'), 170));
+  for (const z of [0.85, 2.7]) g.add(sewn(hoop(z), 0.12, 0.2, 0.34, tack, 170));
+
+  // Front pocket: the edge of its flap runs across the front right below the loop field. One row of stitches follows it,
+  // and another higher up goes on through the loop field.
+  const lf = pk.loopField;
+  const edge = lf.y - lf.h / 2 - 0.25;
+  const reach = w / 2 - 1.2;
+  const across = (a, b, y) => (t) => onFace(pk, 'front', lerp(a, b, t), y);
+  g.add(sewn(across(-reach, reach, edge + 0.2), 0.4, -0.05, 0.17, cloth, 50));
+  for (const s of [-1, 1]) for (const y of [edge + 0.65, edge + 0.25 + lf.through]) stitches(g, across(s * (lf.w / 2 + 0.3), s * reach, y), reach - lf.w / 2 - 0.3, 0, tack);
+
+  const hang = (x, y, z, reach) => {
+    const { p, n } = body.eval(V3(x, y, z));
+    const f = n.clone().addScaledVector(UP, -n.y).normalize();
+    zipPull(g, p.addScaledVector(f, 0.35), f, DOWN, ck, undefined, reach);
+  };
+  hang(-w / 2 - 1, 37.5, 3.6, 1);
+  hang(-w / 2 - 1, 34.8, 3.6, 0.8);
+  hang(w / 2 + 1, 37, 3.6, 1);
+  hang(-w / 2 + 1.4, edge - 0.1, 9, 0.9);
+
+  for (const sx of [-1, 1]) {
+    // Seam under the top panel, and the webbing loop hanging from it.
+    g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), 37.6, lerp(-7, 0.4, t))), 0.3, 0, 0.1, tack, 20));
+    g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), lerp(37.5, 31.8, t), -2.8)), PALS.webbing, (k) => 0.05 + 0.4 * Math.sin((k / 20) * Math.PI), (k) => 0.2 + 0.4 * Math.sin((k / 20) * Math.PI), web, 20));
+    g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), 32.6 + 0.18 * t, -2.8)), 2.4, 0.1, 0.3, tack, 1));
+  }
+}
+
+// ---------------------------------------------------------------- harness
+
+// No frame: a foam sheet in a sleeve down the back, padded straps hung from steel rings at the top
+// and run down to rings at the bottom corners, a sternum strap and a carry handle.
+export function buildDayHarness(pk, ck) {
+  const g = new THREE.Group();
+  const { w, d } = pk.dims;
+  const h = pk.bodyH ?? pk.dims.h;
+  const back = -d / 2;
+  const cloth = fabric(ck, 'body');
+  const web = fabric(ck, 'web');
+  const strapWeb = webbingFor(pk, ck, 'shoulder');
+  const tack = fabric(ck, 'tack');
+  const hw = fabric(ck, 'hardware', pk.hardware);
+  const foam = fabric(ck, 'pad');
+  const steel = plain('#303236', 0.4);
+  const ring = (p, r, q) => {
+    const m = mesh(new THREE.TorusGeometry(r, 0.16, 8, 26), steel);
+    m.position.copy(p);
+    if (q) m.quaternion.copy(q);
+    g.add(m);
+  };
+
+  g.add(new SoftBody(w - 2.4, h - 3.6, 2.2, { r: 0.9, crown: [0.2, 0.3, 0.6], wrinkle: 0.2, seed: 4, center: [0, (h - 3.6) / 2 + 0.7, back - 0.6] }).mesh(pk.harness.blackBack ? foam : pk.harness.plainBack ? fabric(ck, 'solid') : cloth, 1));
+
+  for (const sx of [-1, 1]) {
+    const pts = bez(V3(sx * 6, h + 0.4, back - 1.6), V3(sx * 6.2, h + 5.6, back - 9), V3(sx * 9.6, h - 8, back - 19.5), V3(sx * 12.6, h * 0.4, back - 10.4), 34);
+    const nrm = facing(pts, V3(1, 0, sx * 0.25).normalize(), V3(0, 0.5, -1));
+    const across = acrossOf(pts, nrm);
+    g.add(pad(pts, nrm, across, (t) => 6.4 - 2.2 * t * t, 1, cloth));
+    g.add(pad(pts.map((p, k) => p.clone().addScaledVector(nrm[k], -0.26)), nrm, across, (t) => 6.1 - 2.2 * t * t, 0.8, foam));
+    // Webbing down the middle, left loose between its stitches.
+    const wave = (k) => 0.62 + 0.2 * Math.abs(Math.sin((k / 34) * Math.PI * 9));
+    g.add(ribbon(pts, nrm, across, PALS.webbing, (k) => wave(k) - 0.14, wave, strapWeb));
+
+    // Top: webbing from the back seam through a ring into the strap.
+    const seam = V3(sx * 6, h - 2.6, back - 0.4);
+    ring(V3(sx * 6, h + 0.1, back - 1.5), 1.1);
+    const lead = [seam, V3(sx * 6, h - 1, back - 1.2), V3(sx * 6, h + 0.2, back - 1.7)];
+    g.add(ribbon(lead, facing(lead, V3(1, 0, 0), BACK), V3(1, 0, 0), PALS.webbing, 0, 0.18, strapWeb));
+    const slide = ladderlock(hw);
+    slide.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across[3], nrm[3].clone().cross(across[3]), nrm[3]));
+    slide.position.copy(pts[3]).addScaledVector(nrm[3], 0.75);
+    g.add(slide);
+
+    // Bottom: ladderlock, then webbing down to a ring on a fabric wing at the corner.
+    const end = pts.at(-1);
+    const lock = ladderlock(hw);
+    const flip = across.at(-1).clone().negate();
+    lock.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flip, nrm.at(-1).clone().cross(flip), nrm.at(-1)));
+    lock.position.copy(end).addScaledVector(nrm.at(-1), 0.2);
+    g.add(lock);
+    const low = V3(sx * (w / 2 - 0.9), 6.2, back - 2.4);
+    const line = bez(end, V3(sx * 12.9, h * 0.4 - 4, back - 8.4), V3(sx * 12.4, 9, back - 4.4), low, 16);
+    g.add(ribbon(line, facing(line, V3(1, 0, 0), BACK), V3(1, 0, 0), PALS.webbing, -0.08, 0.12, web));
+    const loose = bez(end, V3(sx * 13.4, h * 0.4 - 5, back - 10), V3(sx * 13.2, 5, back - 8.2), V3(sx * 13.1, 2.2, back - 6.4), 14);
+    g.add(ribbon(loose, facing(loose, V3(1, 0, 0), BACK), V3(1, 0, 0), PALS.webbing, -0.08, 0.1, web));
+    ring(V3(low.x, low.y - 0.7, low.z + 0.3), 1.25, new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), -0.7));
+    const wing = [V3(sx * (w / 2 - 1.4), 3.4, back + 0.6), V3(sx * (w / 2 - 1.1), 4.4, back - 1), V3(low.x, low.y - 1.2, low.z + 0.2)];
+    g.add(ribbon(wing, facing(wing, V3(1, 0, 0), V3(0, 1, -1)), V3(1, 0, 0), 3.4, -0.15, 0.15, cloth));
+    // The sternum strap's end goes around the shoulder strap, under its webbing.
+    strapLoops(g, pts, nrm, across, [21], web);
+  }
+
+  // Sternum strap between the shoulder straps.
+  const mid = (t) => cubicAt(V3(6, h + 0.4, back - 1.6), V3(6.2, h + 5.6, back - 9), V3(9.6, h - 8, back - 19.5), V3(12.6, h * 0.4, back - 10.4), t);
+  const at = mid(0.62);
+  const line = bez(V3(-at.x, at.y, at.z - 0.7), V3(-4, at.y - 0.4, at.z - 1.7), V3(4, at.y - 0.4, at.z - 1.7), V3(at.x, at.y, at.z - 0.7), 20);
+  g.add(ribbon(line, facing(line, UP, BACK), UP, 2.2, -0.1, 0.12, web));
+  const clip = srBuckle(hw, web);
+  clip.scale.setScalar(0.85);
+  clip.rotation.set(0, Math.PI, Math.PI / 2);
+  clip.position.set(0, at.y - 0.3, at.z - 1.4);
+  g.add(clip);
+
+  // Carry handle.
+  const hp = bez(V3(-4.2, h - 1.8, back - 0.5), V3(-4.2, h + 7, back - 2.4), V3(4.2, h + 7, back - 2.4), V3(4.2, h - 1.8, back - 0.5), 28);
+  const hn = hp.map((p) => V3(p.x * 0.14, 0.3, -1).normalize());
+  g.add(ribbon(hp, hn, acrossOf(hp, hn), PALS.webbing, 0, 0.26, web));
+  for (const x of [-4.2, 4.2]) g.add(box(2.4, 1.4, 0.25, tack, x, h - 1.6, back - 0.75));
+
+  if (pk.harness.webBelt) g.add(buildHipBelt(pk, ck));
+  return g;
+}

@@ -1,0 +1,20 @@
+.DS_Store
+Thumbs.db
+*.log
+/scratch/
+
+# Credentials and keys never belong in this repo.
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+.netrc
+_netrc
+.git-credentials
+
+# Pictures from the automated checks
+/tests/shots/
+__pycache__/
+*.whl
