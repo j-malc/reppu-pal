@@ -404,10 +404,11 @@ Object.assign(PACKS, {
 // how far from the hinge it levels off. `zip` is how far under that edge the zip is along the sides and at the free end, and how
 // much further in along the sides, and `pulls` where its two pulls are, from the middle of the free end. `door` lists the strips for the
 // pouch's front, which opens downward. `loops` are the fields outside, 15 x 10 cm: how far their middle is
-// from the middle of the bag, and how high. Along both long top edges, from the middle of the main compartment:
-// `grip` is the distance between the two ends of a handle, and `tabs` are small loops of webbing. `rings` is how
-// far the D-rings nearest the hinge are from that end, and how far the outer two at the other end are from its
-// middle. `haul` is the short handle at each end: the distance between its ends, and its width.
+// from the middle of the bag, and how high. Each is centered on the panel it is sewn to, though photos taken at an angle
+// make it look off. Along both long top edges, from the middle of the main compartment: `grip` is the distance between
+// the two ends of a handle, and `tabs` are small loops of webbing. `rings` is how far the D-rings nearest the hinge are
+// from that end, and how far the outer two at the other end are from its middle. `haul` is the short handle at each end:
+// the distance between its ends, and its width.
 const strips = (n) => Array.from({ length: n }, (_, k) => [-13.5, 1.6 + 10.2 * k, 13.5, 6.6 + 10.2 * k]);
 const KEIKKA = {
   kind: 'duffel', colors: ['black', 'green', 'brown'], straps: [], tabs: [],
@@ -425,7 +426,7 @@ Object.assign(PACKS, {
     // Only here is the zipped pouch on the long side.
     pouch: { face: 'front', w: 35, h: 23, d: 5, u: -2 },
     cover: { from: 2, l: 39.5, w: 24, lining: 18, strips: [[-7.6, 1.6, -2.6, 36], [2.6, 1.6, 7.6, 36]], dome: [6.4, 4, 2.2], edge: [-0.2, 4.1, 4.2, 12], zip: [0.5, 1.2, 1], pulls: [0, 2] },
-    loops: { front: [-3.8, 10.5], right: [4, 11.5] },
+    loops: { front: [-2, 10.5], right: [2.5, 11.5] },
     grip: 19.5,
     rings: [6.3, 9],
     haul: [12.5, 2.54],
@@ -440,7 +441,7 @@ Object.assign(PACKS, {
     main: { w: 50, d: 35 },
     pouch: { face: 'right', w: 34, h: 23, d: 5, u: 0 },
     cover: { from: 2, l: 44.5, w: 33, lining: 27, strips: strips(4), dome: [6.6, 5, 2.2], edge: [-0.3, 4.65, 5.5, 12], zip: [1.4, 0.9, 0], pulls: [-6, -9] },
-    loops: { front: [-4.3, 13.5], right: [0, 9.5] },
+    loops: { front: [-2.5, 13.5], right: [0, 9.5] },
     grip: 19.5,
     tabs: [0],
     rings: [6.3, 11],
@@ -456,7 +457,7 @@ Object.assign(PACKS, {
     main: { w: 75, d: 35 },
     pouch: { face: 'right', w: 34, h: 23, d: 5, u: 0 },
     cover: { from: 2, l: 69.5, w: 33, lining: 27, strips: strips(6), dome: [6.9, 14, 4], edge: [-0.4, 0.6, 6.7, 6], zip: [1.7, 1.7, 0.6], pulls: [-5, -7.5] },
-    loops: { front: [-5.5, 17], right: [0, 10] },
+    loops: { front: [-2.5, 17], right: [0, 10] },
     grip: 24.5,
     tabs: [0, 27],
     rings: [11.5, 11],
