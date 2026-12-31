@@ -82,6 +82,7 @@ def desktop(t):
     page.fill('[data-note]', 'Rain jacket')
     page.press('[data-note]', 'Enter')
     t.ok('a note is kept', pouches(page)[0]['note'] == 'Rain jacket')
+    page.evaluate('window.painting = true')
     page.click('#photo')
     page.wait_for_selector('#picture[open]')
     page.wait_for_function("document.getElementById('picture-img').naturalWidth > 100")

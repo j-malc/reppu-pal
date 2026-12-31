@@ -143,6 +143,8 @@ export function small(id) {
 export function carrier(id) {
   const { look, problems, result } = inspector();
   const base = PACKS[id];
+  // How a pouch sits on a flat panel is the same at every waist, and what is in front makes no difference to the rest.
+  const seen = new Set();
   for (const packColor of base.colors) for (const placard in PLACARDS) for (const addons of [false, true]) for (const waist of [base.waist.min, 95, 110, 125, base.waist.max]) {
     const what = `${id} in ${packColor}, ${waist} cm, placard ${placard}${addons ? ', with add-ons' : ''}`;
     const lo = { packColor, waist, placard, sides: addons, flap: addons, pads: addons, pouches: [] };
@@ -155,6 +157,9 @@ export function carrier(id) {
       if (!suits(pk, def) || !takes(g, def) || (addons && face !== 'flap')) continue;
       for (const col of [0, 9]) {
         const p = { id: 1, type, color: 'black', face, ...clampAnchor(g, def, col, 0) };
+        const same = [type, face, p.col, p.row, g.hip && waist].join();
+        if (seen.has(same)) continue;
+        seen.add(same);
         look(`${type} on ${face}, ${what}`, buildMounted(pk, p, { ...lo, pouches: [p] }));
       }
     }

@@ -1,5 +1,5 @@
 """With a finger, only the selected pouch drags; any other swipe turns the pack."""
-from browser import PHONE, choose, find_pouch, pouches, skip, tick
+from browser import PHONE, choose, find_pouch, look, pouches, skip, tick
 
 
 def run(t):
@@ -17,6 +17,7 @@ def run(t):
         tick(page, 600)
 
     def view():
+        look(page)
         return page.locator('#viewport').screenshot(animations='disabled')
 
     choose(page, 'kahakka_15')

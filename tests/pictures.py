@@ -36,7 +36,7 @@ def as_url(png):
 
 
 with serve() as url, sync_playwright() as p:
-    run = Run(launch(p), url, 'pictures')
+    run = Run(launch(p), url, 'pictures', paint=True)
     page = loaded(run, 'jaakari_xl', {'packColor': 'brown', 'patch': None, 'pouches': [
         pouch('lidded_gp_3x4', 'brown', 'front', 0, 0),
         pouch('lidded_gp_3x4', 'brown', 'front', 4, 0),

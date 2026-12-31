@@ -1,20 +1,16 @@
 """Opening the app in unusual circumstances: a link, a script run first, a missing file, a phone."""
 from browser import DESKTOP, profile, tick
 
-# three.js announces each renderer to its dev tools, which is how a check gets hold of it, as window.R.
-WATCH = """window.__THREE_DEVTOOLS__ = new EventTarget();
-__THREE_DEVTOOLS__.addEventListener('observe', (e) => { if (e.detail.info) window.R = e.detail; });"""
-
 STARTED = "document.documentElement.classList.contains('started')"
 NOTICE = "(() => { const n = document.getElementById('notice'); return getComputedStyle(n).display === 'none' ? '' : n.textContent; })()"
 TOAST = "document.getElementById('toast').classList.contains('on') ? document.getElementById('toast').textContent : ''"
 
 
-def visit(t, hash='', init='', route=None, broken=False, **options):
+def visit(t, hash='', init='', route=None, broken=False, paint=False, **options):
     """Like t.open. `route` may be a function that sets up the page's network first. A `broken` visit
     isn't expected to start, and may log errors."""
-    context = profile(t.browser, **(options or DESKTOP))
-    context.add_init_script(WATCH + init)
+    context = profile(t.browser, paint, **(options or DESKTOP))
+    context.add_init_script(init)
     page = context.new_page()
     page.errors = []
     page.on('pageerror', lambda e: page.errors.append(str(e)))

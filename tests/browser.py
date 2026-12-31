@@ -4,6 +4,9 @@ No result depends on how fast the machine is. The page's clock is stopped, and i
 and frames only run when a check moves the clock on, with tick() or skip(). What the browser does by
 itself, like filling the clipboard, is waited for by its effect, for as long as it takes. So a check
 that waits for something that never comes hangs, and the last line printed says which one it is.
+
+Without a graphics card, painting a frame takes over ten times as long as working out what is in it. So frames of
+the main view are worked out but not painted, except where a check looks at the picture: see look() and shot().
 """
 import contextlib
 import functools
@@ -38,9 +41,40 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         pass
 
 
-def profile(browser, **options):
+# three.js announces each renderer to its dev tools, which is how a check gets hold of it, as window.R. The main view is
+# the only one with a camera that makes room for a toolbar. Shelf pictures and lighting are always painted.
+UNPAINTED = """(() => {
+  window.painting = PAINT;
+  let skipping = false;
+  window.__THREE_DEVTOOLS__ = new EventTarget();
+  __THREE_DEVTOOLS__.addEventListener('observe', ({ detail: r }) => {
+    if (!r.info) return;
+    window.R = r;
+    const render = r.render;
+    r.render = (scene, camera) => {
+      if (!camera.view?.enabled) return render.call(r, scene, camera);
+      window.paintFrame = () => render.call(r, scene, camera);
+      skipping = !window.painting;
+      try { render.call(r, scene, camera); } finally { skipping = false; }
+    };
+  });
+  const gl = WebGL2RenderingContext.prototype;
+  for (const name of ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced', 'drawRangeElements', 'clear', 'blitFramebuffer']) {
+    const call = gl[name];
+    gl[name] = function (...args) { if (!skipping) call.apply(this, args); };
+  }
+})();"""
+
+
+def look(page):
+    """Paints the frame that is on show, for a screenshot."""
+    page.evaluate('window.paintFrame?.()')
+
+
+def profile(browser, paint=False, **options):
     """A fresh browser profile with its clock stopped, and no limit on how long anything may take."""
     context = browser.new_context(**options)
+    context.add_init_script(UNPAINTED.replace('PAINT', json.dumps(paint)))
     context.set_default_timeout(0)
     context.clock.install(time=0)
     context.clock.pause_at(1000)
@@ -84,8 +118,8 @@ def launch(playwright):
 class Run:
     """One check's results, and the pages it opened."""
 
-    def __init__(self, browser, url, name):
-        self.browser, self.url, self.name = browser, url, name
+    def __init__(self, browser, url, name, paint=False):
+        self.browser, self.url, self.name, self.paint = browser, url, name, paint
         self.count = 0
         self.failures = []
         self.contexts = []
@@ -102,7 +136,7 @@ class Run:
 
     def open(self, saved=None, **options):
         """Opens the app in a fresh browser profile. `saved` is put in its storage first, as text."""
-        context = profile(self.browser, **(options or DESKTOP))
+        context = profile(self.browser, self.paint, **(options or DESKTOP))
         self.contexts.append(context)
         if saved is not None:
             # Only when empty, so what the app saves survives a reload.
@@ -122,6 +156,7 @@ class Run:
 
     def shot(self, page, name):
         SHOTS.mkdir(exist_ok=True)
+        look(page)
         page.screenshot(path=str(SHOTS / f'{self.name}-{name}.png'))
 
     def close(self):

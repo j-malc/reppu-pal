@@ -59,9 +59,9 @@ python3 -m playwright install chromium
 python3 tests/run.py
 ```
 
-That takes a few minutes. `python3 tests/run.py --list` says what each check does, and `python3 tests/run.py data drag` runs only those two. Pictures of what happened go to `tests/shots/`.
+That takes a few minutes, less on a computer with more cores: it runs as many checks at once as there are. `--jobs 1` runs them one at a time. `python3 tests/run.py --list` says what each check does, and `python3 tests/run.py data drag` runs only those two. Pictures of what happened go to `tests/shots/`.
 
-The checks give the same answer on a slow machine as on a fast one. The page's clock is stopped, and a check moves it on with `tick()` or `skip()` from `tests/browser.py`. In a new check, use those or wait for the thing itself; never wait for a number of real seconds. If a run hangs, something it waits for never came, and the last name printed is the check to look at.
+Painting takes by far the longest without a graphics card, so the main view is only painted for the screenshots and where a check calls `look()`. The checks give the same answer on a slow machine as on a fast one. The page's clock is stopped, and a check moves it on with `tick()` or `skip()` from `tests/browser.py`. In a new check, use those or wait for the thing itself; never wait for a number of real seconds. If a run hangs, something it waits for never came, and the last name printed is the check to look at.
 
 To look at one pack or pouch closely while working on it:
 

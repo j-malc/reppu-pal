@@ -80,7 +80,7 @@ def storage(t):
 def graphics(t):
     """The graphics card taken away and given back, as phones do to pages in the background."""
     from PIL import Image, ImageChops
-    page = visit(t, **SMALL)
+    page = visit(t, paint=True, **SMALL)
     draw_shelf(page)
     skip(page)
     look = lambda: Image.open(io.BytesIO(page.locator('#viewport').screenshot(animations='disabled'))).convert('RGB')
