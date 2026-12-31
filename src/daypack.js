@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { PALS, POUCHES } from './gear.js';
 import { pouchRect } from './layout.js';
 import { fabric, plain, webbingFor } from './materials.js';
-import { SoftBody, V3, box, ladderlock, lerp, mesh, pad, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
+import { SoftBody, V3, bake, box, dRing, ladderlock, lerp, mesh, pad, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
 import { acrossOf, cubicAt, facing, strapLoops } from './packharness.js';
 import { flapSurface, onFace, packBody } from './bodies.js';
-import { stitches, zipPull } from './pouches.js';
+import { buildPouch, stitches, zipPull } from './pouches.js';
 import { buildHipBelt } from './hipbelt.js';
 
 const BACK = V3(0, 0, -1);
@@ -306,6 +306,87 @@ function niukka(pk, ck, g) {
     g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), lerp(37.5, 31.8, t), -2.8)), PALS.webbing, (k) => 0.05 + 0.4 * Math.sin((k / 20) * Math.PI), (k) => 0.2 + 0.4 * Math.sin((k / 20) * Math.PI), web, 20));
     g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), 32.6 + 0.18 * t, -2.8)), 2.4, 0.1, 0.3, tack, 1));
   }
+}
+
+// ---------------------------------------------------------------- Hatka
+
+// The bag as it rides on bigger packs, with what shows when it doesn't: the compartment on its back, the buckle that
+// closes the roll, and its shoulder straps. Those are plain webbing, from D-rings at the top to ones at the bottom seam.
+export function buildHatka(pk, ck) {
+  const { w, h, d } = pk.dims;
+  const back = -d / 2;
+  const body = packBody(pk);
+  const g = new THREE.Group();
+  const web = fabric(ck, 'web');
+  const tack = fabric(ck, 'tack');
+  const hw = fabric(ck, 'hardware');
+  const bag = buildPouch('hatka_12l', ck);
+  bag.position.set(0, h, back);
+  g.add(bag);
+  const on = (x, y) => body.eval(V3(x, y, back));
+
+  // Hem of the back compartment, and the seams down its sides.
+  const mouth = 38.4;
+  const cloth = fabric(ck, 'body');
+  g.add(sewn((t) => on(lerp(-w / 2 + 2.2, w / 2 - 2.2, t), mouth - 0.6), 1.3, 0, 0.16, cloth, 50));
+  g.add(sewn((t) => on(lerp(-w / 2 + 2.2, w / 2 - 2.2, t), mouth + 0.1), 0.14, 0, 0.1, plain('#1b1b1a'), 50));
+  stitches(g, (t) => on(lerp(-w / 2 + 2.4, w / 2 - 2.4, t), mouth - 1.1), w - 4.8, 0.15, tack);
+  for (const sx of [-1, 1]) g.add(sewn((t) => body.eval(V3((sx * w) / 2, lerp(3, mouth, t), -0.4)), 0.3, 0, 0.12, cloth, 50));
+
+  // The ends of the roll come together behind and clip.
+  const clipY = h + 3;
+  const z = back + 3.1;
+  const tie = Array.from({ length: 21 }, (_, k) => { const t = 2 * (k / 20) - 1; return V3(8.2 * t, clipY + 0.4 * t * t, z - 1.1 * (1 - t ** 4)); });
+  g.add(ribbon(tie, facing(tie, UP, BACK), UP, PALS.webbing, -0.08, 0.1, web));
+  const clip = srBuckle(hw, web);
+  clip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(UP, V3(1, 0, 0), BACK));
+  clip.position.set(0, clipY, z - 1.2);
+  g.add(clip);
+
+  const harness = new THREE.Group();
+  const ring = (at, up, out) => {
+    const m = dRing(hw);
+    m.scale.setScalar(0.92);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(up.clone().cross(out).normalize(), up, out));
+    m.position.copy(at);
+    harness.add(m);
+  };
+  for (const sx of [-1, 1]) {
+    // Webbing sewn on above the compartment, around the straight bar of its ring.
+    const x = sx * 4.3;
+    const { p: at } = on(x, 40);
+    const hold = Array.from({ length: 9 }, (_, k) => { const e = on(x, lerp(38.7, 41.6, k / 8)); return e.p.addScaledVector(e.n, 0.1 + 0.4 * smooth((k - 4) / 4)); });
+    g.add(ribbon(hold, facing(hold, V3(1, 0, 0), BACK), V3(1, 0, 0), PALS.webbing, 0, 0.2, web));
+    g.add(box(2.1, 0.5, 0.2, tack, x, 39.5, on(x, 39.5).p.z - 0.3));
+    const upper = V3(x, 41.7, hold.at(-1).z - 0.15);
+    const lean = V3(sx * 0.12, 0.9, -0.42).normalize();
+    ring(upper, lean, V3(0, -0.42, -0.9).normalize());
+
+    const curve = new THREE.CatmullRomCurve3([
+      upper.clone().addScaledVector(lean, 1.5), V3(sx * 5, 47.5, at.z - 3.2), V3(sx * 6.4, 51.6, at.z - 6), V3(sx * 8, 51.4, at.z - 9), V3(sx * 9.6, 45, at.z - 10.6),
+      V3(sx * 10.8, 33, at.z - 9.6), V3(sx * 11.6, 21, at.z - 7.6), V3(sx * 12, 14, at.z - 5.6),
+    ], false, 'centripetal');
+    const pts = curve.getSpacedPoints(46);
+    // Its face turns from the wearer's back to over the shoulder.
+    const nrm = facing(pts, V3(1, 0, sx * 0.3).normalize(), V3(0, 0.6, -1));
+    for (let k = 1; k < nrm.length; k++) if (nrm[k].dot(nrm[k - 1]) < 0) nrm[k].negate();
+    const across = acrossOf(pts, nrm);
+    harness.add(ribbon(pts, nrm, across, PALS.webbing, -0.08, 0.1, web));
+    const lock = ladderlock(hw);
+    const flip = across.at(-1).clone().negate();
+    lock.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(flip, nrm.at(-1).clone().cross(flip), nrm.at(-1)));
+    lock.position.copy(pts.at(-1)).addScaledVector(nrm.at(-1), 0.05);
+    harness.add(lock);
+
+    // From there down to a ring in the loop at the bottom corner, and the loose end.
+    const stub = body.eval(V3((sx * w) / 2, 5, back + 3.6)).p.add(V3(sx * 1.2, 0, -1.6));
+    const low = bez(pts.at(-1), V3(sx * 12.3, 11, at.z - 4.4), V3(sx * 12.9, 8, at.z - 2.2), stub.clone().add(V3(0, 0.9, -0.5)), 14);
+    harness.add(ribbon(low, facing(low, V3(1, 0, 0), BACK), V3(1, 0, 0), PALS.webbing, -0.08, 0.1, web));
+    ring(stub, V3(0, 0.75, -0.66).normalize(), V3(0, -0.66, -0.75).normalize());
+    const loose = bez(pts.at(-1), V3(sx * 12.4, 10, at.z - 6.6), V3(sx * 12.6, 4.5, at.z - 5.6), V3(sx * 12.5, 1.2, at.z - 3.6), 14);
+    harness.add(ribbon(loose, facing(loose, V3(1, 0, 0), BACK), V3(1, 0, 0), PALS.webbing, -0.08, 0.1, web));
+  }
+  return { body: bake(g), harness: bake(harness) };
 }
 
 // ---------------------------------------------------------------- harness

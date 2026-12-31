@@ -12,7 +12,7 @@ import { buildDuffel } from './duffel.js';
 import { buildSmall } from './smallpacks.js';
 import { hostSurface } from './mounted.js';
 import { buildHarness } from './harness.js';
-import { buildDayDetails, buildDayHarness } from './daypack.js';
+import { buildDayDetails, buildDayHarness, buildHatka } from './daypack.js';
 import { LOOP, palsRow } from './webbing.js';
 import { flapSurface, floatingLid, lidFront, onFace, packBody } from './bodies.js';
 import { buildPaddedHarness, buildWebbingHarness } from './packharness.js';
@@ -224,14 +224,15 @@ function buildBungee(pk, ck, g) {
 const packCache = recent();
 // Kinds of gear with a way of their own to be put together. Straps that shouldn't get in the way of picking a
 // pouch go in `harness`.
-const MAKERS = { duffel: buildDuffel, hip: buildSmall, chest: buildSmall, carrier: (pk, ck) => ({ body: buildCarrier(pk, ck), harness: new THREE.Group() }) };
+const MAKERS = { hatka: buildHatka, duffel: buildDuffel, hip: buildSmall, chest: buildSmall, carrier: (pk, ck) => ({ body: buildCarrier(pk, ck), harness: new THREE.Group() }) };
 
 // Whatever was built before is off screen by the time something new is asked for.
 export function buildPack(pk, lo) {
   const belt = isBelt(pk);
   const key = belt ? `${pk.key}|${lo.packColor}|${lo.padColor}|${lo.harnessColor}` : `${pk.key ?? pk.name}|${lo.packColor}`;
   const [body, harness] = packCache(key, 4, () => {
-    const made = MAKERS[pk.kind] ? MAKERS[pk.kind](pk, lo.packColor) : belt ? { body: buildBelt(pk, lo), harness: pk.belt.harness === 'none' ? new THREE.Group() : buildHarness(pk, lo) } : makePack(pk, lo.packColor);
+    const make = MAKERS[pk.kind ?? pk.style];
+    const made = make ? make(pk, lo.packColor) : belt ? { body: buildBelt(pk, lo), harness: pk.belt.harness === 'none' ? new THREE.Group() : buildHarness(pk, lo) } : makePack(pk, lo.packColor);
     return new THREE.Group().add(made.body, made.harness);
   }).children;
   return { body: body.clone(), harness: harness.clone() };
@@ -347,7 +348,7 @@ export function buildPatch(pk, id) {
   const g = new THREE.Group();
   if (isCarrier(pk)) g.add(chestPatch(pk, p, patchMats.get(id)));
   else if (pk.patchAt) g.add(slab(bridge(hostSurface(pk, 'front'), ...pk.patchAt, 15, 8), ...pk.patchAt, p.w, p.h, LOOP - 0.02, LOOP + 0.26, patchMats.get(id)));
-  else g.add(slab(lidPlate(pk), 0, pk.loopField.y, p.w, p.h, LOOP - 0.02, LOOP + 0.26, patchMats.get(id)));
+  else g.add(slab(lidPlate(pk), 0, pk.loopField.y, p.w, p.h, LOOP - 0.02, LOOP + 0.26 + (pk.loopField.proud ?? 0), patchMats.get(id)));
   return g;
 }
 

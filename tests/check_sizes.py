@@ -48,7 +48,7 @@ ROOM = """() => {
   return [Math.round(left * half), Math.round(right * half)];
 }"""
 # These have the deepest shoulder straps and hip belts for their size.
-DEEP = ['jaakari_m', 'jaakari_xl', 'kantamus_40', 'kahakka_15', 'kahakka_25', 'niukka_20']
+DEEP = ['jaakari_m', 'jaakari_xl', 'kantamus_40', 'kahakka_15', 'kahakka_25', 'niukka_20', 'hatka_12']
 
 
 def run(t):

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { PALS, POUCHES } from './gear.js';
 import { recent } from './cache.js';
 import { fabric, plain } from './materials.js';
-import { SoftBody, V3, bake, box, cord, lerp, ribbon, sewn, sheet, srBuckle } from './shapes.js';
+import { SoftBody, V3, bake, box, cord, lerp, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
 import { sticks } from './layout.js';
 import { flattenBack, ownSpan, strapColumns } from './mount.js';
 import { BACK, UP, overTop, palsRow } from './webbing.js';
@@ -13,21 +13,22 @@ import { buildSmallPouch, onEnd } from './smallpacks.js';
 
 const pouchBodies = new Map();
 
+// The bag of a Hatka, with its top edge at y = `top` and its back at z = `back`. It narrows toward the rolled top, and
+// leans out there, clear of the lid of the pack it may be riding on.
+export function hatkaBody(top = 0, back = 0) {
+  const { dims: { w, h, d }, over } = POUCHES.hatka_12l;
+  const tall = h + over - 2.5;
+  return new SoftBody(w, tall, d, {
+    r: 4.6, crown: [0.8, 1.2, 1], wrinkle: 0.5, seed: 11, center: [0, top - h + tall / 2, back + d / 2],
+    warp: (q) => { const up = Math.max(0, q.y / tall - 0.2) / 0.3; q.x *= 1 - 0.13 * up * up; q.z = q.z * (1 - 0.42 * up * up) + 0.9 * up * up; },
+  });
+}
+
 export function pouchBody(type) {
   if (pouchBodies.has(type)) return pouchBodies.get(type);
   const def = POUCHES[type];
   const { w, h, d } = def.dims;
-  if (type === 'hatka_12l') {
-    // Narrows toward the rolled top.
-    // It leans out at the top, clear of the lid of the pack behind it.
-    const tall = h + def.over - 2.5;
-    const b = new SoftBody(w, tall, d, {
-      r: 4.6, crown: [0.8, 1.2, 1], wrinkle: 0.5, seed: 11, center: [0, -h + tall / 2, d / 2],
-      warp: (q) => { const up = Math.max(0, q.y / tall - 0.2) / 0.3; q.x *= 1 - 0.13 * up * up; q.z = q.z * (1 - 0.42 * up * up) + 0.9 * up * up; },
-    });
-    pouchBodies.set(type, b);
-    return b;
-  }
+  if (type === 'hatka_12l') return pouchBodies.set(type, hatkaBody()).get(type);
   if (def.sideZ) {
     pouchBodies.set(type, onEnd(def));
     return pouchBodies.get(type);
@@ -45,8 +46,11 @@ export function pouchBody(type) {
   const small = Math.min(w, d) / 14;
   const lidded = def.style === 'lidded';
   const drop = lidded ? 0.5 : 0;
+  const wide = w > h;
   const body = new SoftBody(w, h - drop, d, {
     r: lidded ? 1.3 : def.style === 'zipped' ? 1.6 : 1.8,
+    // One that lies down has rounder corners at the top.
+    warp: wide ? (q) => { q.y -= 1.3 * smooth((Math.abs(q.x) - w / 2 + 4.2) / 4.2) ** 2 * smooth(q.y / (h / 2)); } : null,
     crown: lidded ? [0.45, 0.5, 0.55] : [0.5 + 0.5 * small, 0.5 + 0.4 * small, 0.6 + 0.5 * small],
     wrinkle: 0.2, seed: w + h, center: [0, -(h + drop) / 2, d / 2],
   });

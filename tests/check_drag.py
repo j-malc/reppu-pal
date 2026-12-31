@@ -76,6 +76,17 @@ def run(t):
     t.ok('a third one goes elsewhere', pouches(page)[-1]['face'] == 'front', pouches(page))
     t.none('with pouches in both pockets there is nothing to warn about', page.locator('#problems li').all_inner_texts())
 
+    # A Hatka by itself has webbing low on its front and sides, and nothing for gear that clips to straps.
+    choose(page, 'hatka_12')
+    t.ok('nothing clips to a Hatka', not page.is_visible('.card[data-type=askare]') and not page.is_visible('.card[data-type=hatka_12l]'))
+    page.click('.card[data-type=horizontal_1l]')
+    t.ok('a tapped pouch goes where two rows hold it', [(p['face'], p['row']) for p in pouches(page)] == [('front', 3)], pouches(page))
+    t.none('and that gives no warning', page.locator('#problems li').all_inner_texts())
+    view('4')
+    drag(card('mag_ot_pistol'), (middle[0] - 30, box['y'] + box['height'] * 0.72))
+    t.ok('a small pouch goes on its side', [p['face'] for p in pouches(page)] == ['front', 'right'], pouches(page))
+    t.shot(page, 'hatka')
+
     choose(page, 'niukka_20')
     drag(card('zipped_gp_3x3'), shelf)
     t.ok('a pouch dropped back on the shelf is not added', pouches(page) == [])

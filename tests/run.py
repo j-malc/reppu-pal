@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 from browser import Run, launch, serve
 
 # Quickest first. Each is a file here, check_<name>.py, with a run(t) function.
-CHECKS = ['data', 'loadouts', 'flow', 'saves', 'drag', 'loop', 'touch', 'sizes', 'share', 'failures', 'access', 'memory', 'geometry']
+CHECKS = ['data', 'loadouts', 'flow', 'saves', 'drag', 'loop', 'touch', 'zoom', 'sizes', 'share', 'failures', 'access', 'memory', 'geometry']
 
 
 def main(args):

@@ -10,12 +10,14 @@ This is an unofficial fan project. It is not made by, affiliated with or endorse
 
 ## Using it
 
-- Packs: Jääkäri S, M, L and XL, Kantamus 40L and 60L, Kahakka 15L and 25L, Niukka 20L.
+- Packs: Jääkäri S, M, L and XL, Kantamus 40L and 60L, Kahakka 15L and 25L, Niukka 20L, Hatka 12L. The Hatka also clips onto the bigger ones.
 - Duffel bags: Keikka 30L, 50L and 80L. Tap the lid or the zipped pouch to open it. Trinket pouches and elastic organizers stick to the loop inside.
 - Hip and chest packs: Kukkaro, Suur-Kukkaro and Rintamus, with webbing for small pouches. They also go on other gear: the Kukkaros on a belt, and the Suur-Kukkaro and Rintamus between a pack's compression straps.
 - Belts: Utility belt and Combat belt, with an optional pad and harness. Set the waist, measured over your clothes.
 - Plate carrier: Varjelus, with a PALS placard, a 3x2 magazine placard or neither, side armour bags, a groin flap and comfort pads. The waist sets how far the cummerbund wraps.
 - Click or tap a pouch on the shelf to add it to the best open spot, or drag it onto the pack.
+- Among the pouches are the two horizontal ones that Savotta no longer makes.
+- Zoom with a pinch, on a phone or a trackpad, or with the wheel.
 - Drag a pouch along its webbing or around to another side, or off the pack to remove it. On a phone, tap it first; swiping anywhere else turns the pack.
 - Side pouches up to 6L also go in the side pockets of the Kahakka 25L.
 - On a duffel, trinket pouches and organizers go anywhere their hook has loop to hold on to, upright or on their side.
@@ -82,7 +84,7 @@ Plain JavaScript modules and [three.js](https://threejs.org/). All shapes and fa
 | `src/shapes.js`, `src/materials.js` | Building blocks: soft bodies, webbing, buckles; fabric and camouflage |
 | `src/cache.js` | Keeps the latest models, so nothing is made twice in a row |
 | `src/bodies.js`, `src/webbing.js` | The cloth shapes of packs and lids; webbing rows laid on them |
-| `src/packs.js`, `src/packharness.js`, `src/hipbelt.js`, `src/daypack.js` | Packs, shoulder straps, hip belts, and what only the Kahakka and Niukka have |
+| `src/packs.js`, `src/packharness.js`, `src/hipbelt.js`, `src/daypack.js` | Packs, shoulder straps, hip belts, and what only the Kahakka, Niukka and Hatka have |
 | `src/duffel.js` | Duffel bags, open and closed |
 | `src/smallpacks.js`, `src/chestharness.js` | Hip and chest packs, also as pouches on other gear; the chest pack's harness |
 | `src/pouches.js`, `src/specialpouches.js`, `src/hookback.js` | Pouches; those built their own way; and those with hook on the back |

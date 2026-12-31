@@ -629,7 +629,7 @@ function openAnchors(pk, type, face, others) {
       const blocked = g.blocked.some((c) => c >= col && c < col + fw);
       // Side pouches sit toward the front edge of a side panel, clear of your arms.
       const fromFront = face === 'left' ? g.columns - fw - col : col;
-      out.push({ face, col, row, cost: (blocked ? 40 : 0) + Math.abs(row) * 4 + (g.sparse ? Math.min(2, fh) - Math.min(2, held) : fh - held) * 4 + fromFront });
+      out.push({ face, col, row, cost: (blocked ? 40 : 0) + Math.abs(row) * 4 + (g.sparse ? 4 * (Math.min(2, fh) - Math.min(2, held)) : fh - held) * 4 + fromFront });
     }
   }
   return out;
@@ -822,6 +822,7 @@ export const patchShows = (pk, lo) => !!lo.patch && !isBelt(pk) && !pk.faces.fro
 // Can this item go on this pack or belt at all?
 export function suits(pk, def) {
   if (sticks(def)) return Object.values(pk.faces ?? {}).some((g) => takes(g, def));
+  if (clipsOn(def) && !pk.straps.length) return false;
   if (isDuffel(pk)) return false;
   if (isCarrier(pk) || isSmall(pk)) return !clipsOn(def) && !def.only;
   return !def.only || def.only === (isBelt(pk) ? 'belt' : 'pack');

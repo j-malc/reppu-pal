@@ -349,6 +349,33 @@ Object.assign(PACKS, {
   },
 });
 
+// Worn by itself. Its bag is the one drawn for riding on a bigger pack.
+Object.assign(PACKS, {
+  hatka_12: {
+    name: 'Hatka 12L',
+    dims: { w: 25, h: 40, d: 15 },
+    volume: [12, 12],
+    weight: 480,
+    style: 'hatka',
+    lid: { type: 'none' },
+    loopField: { w: 14.6, h: 10, y: 34.3, proud: 0.3 },
+    // Its shoulder straps stand up to `top`.
+    harness: { type: 'hatka', top: 52 },
+    // Four rows, in two pairs, run around the front from one side seam to the other. The top one is mostly under the loop
+    // field, so nothing goes on it.
+    faces: {
+      front: { columns: 6, rows: 5, topY: 28.47, blocked: [], sparse: true, gap: [1, 2], tops: [28.47, 23.3, 18.1, 12.97, 8.17] },
+      left: { columns: 2, rows: 5, topY: 28.47, u0: -1.05, blocked: [], sparse: true, narrow: true, gap: [1, 2], tops: [28.47, 23.3, 18.1, 12.97, 8.17] },
+      right: { columns: 2, rows: 5, topY: 28.47, u0: -6.57, blocked: [], sparse: true, narrow: true, gap: [1, 2], tops: [28.47, 23.3, 18.1, 12.97, 8.17] },
+    },
+    straps: [],
+    est: [
+      'Webbing heights and shoulder strap positions are scaled from product photos',
+      'Rolled down once it stands about 46 cm tall, though Savotta lists 40',
+    ],
+  },
+});
+
 // Belts are packs with one curved face. Channel counts, adjustment ranges (cm) and weights (g)
 // are Savotta's, per size. The channels are centered on the wearer's back; the buckle is in front.
 const VALJAS = { kind: 'belt', colors: ['black', 'green', 'brown'], volume: [0, 0], width: 5, straps: [] };
@@ -668,6 +695,33 @@ export const POUCHES = {
     sidePals: { columns: 2, rows: 2, top: 10 },
     est: [],
   },
+  // No longer made.
+  horizontal_1l: {
+    name: 'Horizontal pouch 1L',
+    style: 'zipped',
+    dims: { w: 20, h: 11, d: 5 },
+    footprint: [4, 2],
+    palsTop: 0.4,
+    backRows: [1, 3],
+    volume: 1,
+    weight: 100,
+    zipDrop: 5.6,
+    colors: ['black', 'green'],
+    est: [],
+  },
+  horizontal_3l: {
+    name: 'Horizontal pouch 3L',
+    style: 'zipped',
+    dims: { w: 25, h: 15, d: 8 },
+    footprint: [4, 2],
+    palsTop: 1.3,
+    backRows: [1, 3],
+    volume: 3,
+    weight: 130,
+    zipDrop: 8.6,
+    colors: ['black', 'green'],
+    est: [],
+  },
   side_pouch_4l: {
     name: 'Side pouch 4L',
     style: 'side',
@@ -958,6 +1012,7 @@ export const DEFAULT_LOADOUTS = {
   kahakka_15: { pouches: [], packColor: 'green', patch: 'happy_green', lidRouting: 'under' },
   kahakka_25: { pouches: [], packColor: 'm05', patch: 'happy_green', lidRouting: 'under' },
   niukka_20: { pouches: [], packColor: 'brown', patch: 'happy_black', lidRouting: 'under' },
+  hatka_12: { pouches: [], packColor: 'black', patch: 'happy_black' },
   jaakari_s: {
     pouches: [
       { type: 'lidded_gp_3x4', color: 'black', face: 'front', col: 0, row: 0 },

@@ -2,6 +2,7 @@
 import { SoftBody, V3, lerp } from './shapes.js';
 import { LID_TOP_RISE, faceFrame, facePoint, lidBottom } from './layout.js';
 import { niukkaBody } from './daypack.js';
+import { hatkaBody } from './pouches.js';
 
 const bodies = new Map();
 
@@ -10,6 +11,7 @@ export function packBody(pk) {
     const { w, d } = pk.dims;
     const h = pk.bodyH ?? pk.dims.h;
     if (pk.style === 'niukka') return bodies.set(pk, niukkaBody(pk)).get(pk);
+    if (pk.style === 'hatka') return bodies.set(pk, hatkaBody(pk.dims.h, -d / 2)).get(pk);
     const flap = pk.lid.type === 'flap';
     bodies.set(pk, new SoftBody(w, h, d, {
       r: flap ? 2.2 : 4.2, crown: flap ? [0.25, 0.4, 0.5] : [0.9, 1.5, 0.9], wrinkle: 0.22, seed: flap ? 2 : 5, center: [0, h / 2, 0],

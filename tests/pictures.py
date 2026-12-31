@@ -53,7 +53,7 @@ with serve() as url, sync_playwright() as p:
     page.evaluate("document.body.insertAdjacentHTML('beforeend', '<div id=\"title\">REPPU<br>PAL<p>Unofficial, for Savotta gear</p></div>')")
     skip(page, 1500)
     page.mouse.move(WIDE / 2, PREVIEW[1] / 2)
-    page.mouse.wheel(0, -480)
+    page.mouse.wheel(0, -137)
     skip(page, 1500)
     page.screenshot(path=str(ROOT / 'preview.jpg'), type='jpeg', quality=86, clip={'x': 0, 'y': 0, 'width': PREVIEW[0], 'height': PREVIEW[1]})
 

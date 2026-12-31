@@ -4,7 +4,7 @@ import { PALS } from './gear.js';
 import { UV_SPAN, fabric, plain } from './materials.js';
 import { SoftBody, V3, box, cord, drape, lerp, mesh, ribbon, sewn, sheet } from './shapes.js';
 import { LOOP, curvedLoopPanel, loopPanel, overTop, palsRow, panel } from './webbing.js';
-import { backStraps, cup, overBrow, piping, pouchBody, stitches, zipPulls } from './pouches.js';
+import { backStraps, cup, overBrow, piping, pouchBody, stitches, zipPull, zipPulls } from './pouches.js';
 
 // Binding tape folded over a cut edge: an even width all along, however the edge turns. `edge` is
 // the edge as { p, n } points and `into` a point well inside the cloth.
@@ -302,7 +302,48 @@ function askareBody(W, H, def, ck, down = V3(0, -1, 0)) {
   return g;
 }
 
+// Lies down, with a two-way zip over its top from side to side between two seams, its pulls on top. Loops of webbing
+// at both ends of the zip, and a label on the plain front.
+function horizontal(type, def, ck) {
+  const { w, h, d } = def.dims;
+  const g = new THREE.Group();
+  const body = pouchBody(type);
+  const cloth = fabric(ck, 'body');
+  const thread = fabric(ck, 'piping');
+  const { r } = body;
+  g.add(body.mesh(cloth, 0.7));
+  for (const z of [0.6, d - 0.6]) g.add(piping(body, w, h, z, thread, 0.12));
+  const line = (z) => overTop(body, w, r, z, def.zipDrop);
+  const mid = d * 0.5;
+  // The edges of the cloth on either side of the teeth.
+  for (const s of [-1, 1]) {
+    g.add(sewn(line(mid + s * 0.85), 0.9, 0, 0.13, cloth, 90));
+    stitches(g, line(mid + s * 1.1), w + 2 * def.zipDrop - 3, 0.12, thread);
+  }
+  g.add(sewn(line(mid), 0.8, 0, 0.08, plain('#1a1a18'), 90));
+  for (const sx of [-1, 1]) {
+    // Seam that closes off the zip.
+    g.add(sewn((t) => body.eval(V3((sx * w) / 2, -def.zipDrop - 0.1, lerp(0.8, d - 0.8, t))), 0.3, 0, 0.12, thread, 14));
+    const { p } = body.eval(V3((sx * w) / 2, -def.zipDrop + 0.9, mid));
+    g.add(sewn((t) => { const a = lerp(-0.1, 1.1, t) * Math.PI; return { p: p.clone().add(V3(sx * 1.5 * Math.sin(a), 0.5 * Math.cos(a) - 0.5 * Math.sin(a), 0)), n: V3(sx * Math.sin(a), Math.cos(a), 0).normalize() }; }, 1.9, 0, 0.14, fabric(ck, 'web'), 16));
+  }
+  // Both pulls lie on top toward one end.
+  for (const [k, x] of [0.5, w / 2 - r - 5].entries()) {
+    const { p, n } = body.eval(V3(x, 0, mid));
+    zipPull(g, p.addScaledVector(n, 0.12), n, V3(1, 0, 0).addScaledVector(n, -n.x).normalize(), ck, undefined, k ? 0.8 : 0.9);
+  }
+  // Label without the name, as plain bars.
+  const front = (x, y) => body.eval(V3(x, y, d));
+  const y = -0.7 * h;
+  g.add(panel(front, 0, y, 5.8, 3.3, 0.14, fabric(ck, 'tack')));
+  for (const [dy, wide, tall] of [[0.6, 3.6, 0.36], [-0.3, 2, 0.17], [-0.75, 2.6, 0.17]]) g.add(panel(front, 0, y + dy, wide, tall, 0.2, plain('#cfcabb', 0.9)));
+  backStraps(g, def, ck, body);
+  return g;
+}
+
 export const SPECIAL = {
+  horizontal_1l: (def, ck) => horizontal('horizontal_1l', def, ck),
+  horizontal_3l: (def, ck) => horizontal('horizontal_3l', def, ck),
   // Worn, it lies 35 wide. On a pack it is stood on end.
   askare(def, ck) {
     const g = askareBody(def.dims.h, def.dims.w, def, ck, V3(-1, 0, 0));
@@ -338,8 +379,10 @@ export const SPECIAL = {
       return body.eval(V3(sg * (flat + r * Math.sin(q)), y - h, d - r * (1 - Math.cos(q)) - back));
     };
     for (const y of [6.9, 11.7, 27.2, 32]) {
-      g.add(sewn(around(y), PALS.webbing, 0, (k) => 0.12 + 0.2 * Math.abs(Math.sin((k / 100) * Math.PI * 10)) ** 0.6, fabric(ck, 'printweb'), 100));
-      for (let c = 1; c < 10; c++) g.add(sewn((t) => around(y)(c / 10 + (t - 0.5) * 0.005), PALS.webbing * 0.94, 0.05, 0.2, tack, 1));
+      // Sewn down every channel, counted from the seam down the middle.
+      const run = w + 16;
+      g.add(sewn(around(y), PALS.webbing, 0, (k) => 0.12 + 0.2 * Math.abs(Math.sin(((k / 100 - 0.5) * run * Math.PI) / PALS.colPitch)) ** 0.6, fabric(ck, 'printweb'), 100));
+      for (let c = -5; c <= 5; c++) g.add(sewn((t) => around(y)(0.5 + (c * PALS.colPitch) / run + (t - 0.5) * 0.005), PALS.webbing * 0.94, 0.05, 0.2, tack, 1));
     }
     // Level edges, though the bag narrows toward the top.
     const level = (x, y) => { const e = front(x || 0.01, y); return front((x * x) / (x ? e.p.x : 1), y); };

@@ -322,7 +322,7 @@ export function createStage(viewport, hooks) {
     const pk = hooks.pack();
     const box = loadoutBox(pk, hooks.loadout(), true);
     // Leave room for the harness and carry handle, and from the side for a duffel's shoulder strap.
-    if (!pk.kind) box.expandByPoint(V(0, box.max.y + 4, -pk.dims.d / 2 - (name === 'three' || name === 'front' ? 3 : 14)));
+    if (!pk.kind) box.expandByPoint(V(0, Math.max(box.max.y + 4, pk.harness.top ?? 0), -pk.dims.d / 2 - (name === 'three' || name === 'front' ? 3 : 14)));
     if (isDuffel(pk) && (name === 'left' || name === 'right')) box.expandByPoint(V(0, 0, -pk.dims.d / 2 - 17));
     const target = box.getCenter(V(0, 0, 0));
     // A small pack is what to look at, more than the middle of whoever wears it.
@@ -379,6 +379,51 @@ export function createStage(viewport, hooks) {
     invalidate();
   }
   controls.addEventListener('start', () => { tween = null; });
+
+  // Zooming with a wheel or a trackpad. OrbitControls takes every such event for the notch of a wheel, which leaves a
+  // pinch on a trackpad hardly moving, and one in a browser zoomed out below 100% jumping. Here a pinch follows the
+  // fingers. `zooming` is what is left to do of it, as the logarithm of how much further off to go.
+  let zooming = 0;
+  const pointer = new THREE.Vector2();
+  function zoomBy(e, log) {
+    if (!controls.enabled) return;
+    tween = null;
+    const rect = canvas.getBoundingClientRect();
+    pointer.set(((e.clientX - rect.left) / rect.width) * 2 - 1, 1 - ((e.clientY - rect.top) / rect.height) * 2);
+    // Turning back starts right away.
+    if (zooming * log < 0) zooming = 0;
+    zooming += log;
+    invalidate();
+  }
+  viewport.addEventListener('wheel', (e) => {
+    if (e.target !== canvas) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const px = e.deltaY * [1, 33, 400][e.deltaMode];
+    // Browsers report a pinch as a wheel with Ctrl held, 100 px for every e-fold. A real wheel with Ctrl takes bigger steps.
+    zoomBy(e, e.ctrlKey ? THREE.MathUtils.clamp(px, -25, 25) / 100 : THREE.MathUtils.clamp(px, -240, 240) * 0.0018);
+  }, { passive: false, capture: true });
+  // Safari on a Mac has events of its own for a pinch. On a touch screen they come on top of the touches, which zoom already.
+  let spread = 1;
+  for (const type of ['gesturestart', 'gesturechange']) viewport.addEventListener(type, (e) => {
+    if (e.target !== canvas || navigator.maxTouchPoints > 0) return;
+    e.preventDefault();
+    if (type === 'gesturechange') zoomBy(e, Math.log(spread / e.scale));
+    spread = e.scale;
+  }, { passive: false });
+  // Moves toward what is under the pointer, or back from it, quickly but not all at once.
+  function stepZoom(ms) {
+    const step = reducedMotion.matches || Math.abs(zooming) < 0.002 ? zooming : zooming * (1 - Math.exp(-ms / 45));
+    zooming -= step;
+    const far = camera.position.distanceTo(controls.target);
+    const to = THREE.MathUtils.clamp(far * Math.exp(step), controls.minDistance, controls.maxDistance);
+    if (Math.abs(to - far) < 1e-6) { zooming = 0; return; }
+    camera.updateMatrixWorld();
+    raycaster.setFromCamera(pointer, camera);
+    camera.position.addScaledVector(raycaster.ray.direction, far - to);
+    controls.target.copy(camera.getWorldDirection(V(0, 0, 0))).multiplyScalar(to).add(camera.position);
+    invalidate();
+  }
 
   // Turns to the side a pouch is on, if it can't be seen from here, or if something was just opened to show it.
   function reveal(p, opened) {
@@ -791,9 +836,12 @@ export function createStage(viewport, hooks) {
     invalidate();
   }
 
+  let last = 0;
   renderer.setAnimationLoop((now) => {
-    if (tween) stepTween(now);
-    else {
+    const ms = Math.min(50, now - last);
+    last = now;
+    if (tween) { zooming = 0; stepTween(now); } else {
+      if (zooming) stepZoom(ms);
       stayNear();
       controls.update();
     }
