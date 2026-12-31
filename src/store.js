@@ -60,6 +60,20 @@ function uncrowd(pk, p, placed) {
   return { ...rest, ...spot };
 }
 
+// Which webbing counts saves and links were made with. Older ones have their columns counted anew: a face that has since
+// got wider did so on both sides, and by an odd number a pouch keeps to its own half.
+export const GRID = 2;
+export function recount(packId, saved, grid) {
+  const { had, faces } = PACKS[packId];
+  if (!had || grid >= GRID || !saved) return saved;
+  return { ...saved, pouches: list(saved.pouches).map((p) => {
+    if (!has(had, p?.face) || !has(POUCHES, p.type) || clipsOn(POUCHES[p.type])) return p;
+    const { columns } = faces[p.face];
+    const col = (p.col | 0) + (columns - had[p.face]) / 2;
+    return { ...p, col: col + POUCHES[p.type].footprint[0] / 2 > columns / 2 ? Math.ceil(col) : Math.floor(col) };
+  }) };
+}
+
 export function sanitize(packId, saved) {
   const lo = saved ?? {};
   const base = PACKS[packId];
@@ -99,6 +113,7 @@ function load() {
 
 const saved = load();
 export const store = {
+  grid: GRID,
   packId: has(PACKS, saved?.packId) ? saved.packId : 'jaakari_s',
   loadouts: {},
   limit: list(saved?.limit).length === 3 && saved.limit.every((n) => Number.isFinite(n) && n > 0) ? saved.limit : [45, 36, 20],
@@ -107,9 +122,9 @@ export const store = {
   shelfColor: colorKey({}, saved?.shelfColor),
   hookColor: has(COLORS, saved?.hookColor) ? saved.hookColor : 'orange',
   kits: list(saved?.kits).filter((k) => has(PACKS, k?.packId) && k.loadout && k.name)
-    .map((k) => ({ name: String(k.name).slice(0, 60), packId: k.packId, loadout: sanitize(k.packId, k.loadout) })),
+    .map((k) => ({ name: String(k.name).slice(0, 60), packId: k.packId, loadout: sanitize(k.packId, recount(k.packId, k.loadout, saved.grid)) })),
 };
-for (const id of Object.keys(PACKS)) store.loadouts[id] = sanitize(id, saved?.loadouts?.[id] ?? DEFAULT_LOADOUTS[id]);
+for (const id of Object.keys(PACKS)) store.loadouts[id] = sanitize(id, recount(id, saved?.loadouts?.[id], saved?.grid) ?? DEFAULT_LOADOUTS[id]);
 
 export const newColor = (type) => { const def = POUCHES[type]; return colorKey(def, sticks(def) ? store.hookColor : store.shelfColor); };
 

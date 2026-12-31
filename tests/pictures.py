@@ -39,7 +39,7 @@ with serve() as url, sync_playwright() as p:
     run = Run(launch(p), url, 'pictures')
     page = loaded(run, 'jaakari_xl', {'packColor': 'brown', 'patch': None, 'pouches': [
         pouch('lidded_gp_3x4', 'brown', 'front', 0, 0),
-        pouch('lidded_gp_3x4', 'brown', 'front', 3, 0),
+        pouch('lidded_gp_3x4', 'brown', 'front', 4, 0),
         pouch('zipped_gp_3x3', 'brown', 'front', 0, 5),
         pouch('side_pouch_8l', 'brown', 'left', 1, 0),
         pouch('side_pouch_8l', 'brown', 'right', 0, 0),

@@ -245,6 +245,20 @@ export function createStage(viewport, hooks) {
         }
         continue;
       }
+      if (grid.pocket) {
+        const fr = faceFrame(pk, face);
+        const key = `${face}:0,0`;
+        // What is dragged into a pocket covers it.
+        if (active.has(key) || fr.n.dot(camera.position.clone().sub(controls.target)) < 0) continue;
+        const n = use.get(key) ?? 0;
+        const m = tile(n ? '#8fa862' : '#ffffff', false, n);
+        m.scale.set((fr.width - 4) / (PALS.colPitch - 0.35), pk.sidePockets.h / PALS.webbing, 1);
+        m.position.copy(facePoint(fr, 0, pk.sidePockets.h / 2 + 0.6, 1.6));
+        m.quaternion.copy(fr.q);
+        m.renderOrder = 10;
+        g.add(m);
+        continue;
+      }
       if (grid.hip) {
         for (let c = 0; c < grid.columns; c++) {
           const f = hipFrame(pk, face, gridU0(grid) + (c + 0.5) * PALS.colPitch, grid.hipBelt.standoff);

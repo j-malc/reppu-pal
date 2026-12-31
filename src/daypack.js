@@ -1,7 +1,8 @@
 // The small packs: Kahakka and Niukka. Shapes of their own that the bigger packs don't share, and
 // the frameless padded harness all three use. Units are cm, in pack coordinates.
 import * as THREE from 'three';
-import { PALS } from './gear.js';
+import { PALS, POUCHES } from './gear.js';
+import { pouchRect } from './layout.js';
 import { fabric, plain, webbingFor } from './materials.js';
 import { SoftBody, V3, box, ladderlock, lerp, mesh, pad, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
 import { acrossOf, cubicAt, facing, strapLoops } from './packharness.js';
@@ -40,6 +41,68 @@ export function sidePocket(pk, sx) {
   });
   pockets.set(key, body);
   return body;
+}
+
+// The same pocket with a pouch standing in it, in the pouch's own frame (layout.js pouchPose). The cloth goes around the
+// pouch, and its mouth hangs lower on the outside, where it has further to go.
+const [WALL, DROOP] = [0.6, 2];
+export function stuffed(pk, p) {
+  const { dims: { w, d } } = POUCHES[p.type];
+  const { top } = pouchRect(pk, p);
+  const wide = Math.max(pk.dims.d - 2.6, w + 2 * WALL);
+  const deep = d + 2 * WALL;
+  const tall = pk.sidePockets.h;
+  // A body with an open lower end, turned over.
+  const mid = V3(0, 0.6 + tall / 2 - top, d / 2);
+  const mouth = (z) => -tall / 2 + DROOP * smooth(z / deep + 0.5);
+  const body = new SoftBody(wide, tall, deep, {
+    r: 1.6, crown: [0.4, 0.3, 0.5], wrinkle: 0.45, seed: 21, openBottom: true,
+    warp: (q) => { q.y = lerp(q.y, tall / 2, (DROOP * smooth(q.z / deep + 0.5)) / tall * (0.5 - q.y / tall)); },
+  });
+  // Surface nearest a point given in the pouch's frame.
+  const at = (x, y, z) => {
+    const e = body.eval(V3(-x, mid.y - y, z - mid.z));
+    return { p: V3(-e.p.x, mid.y - e.p.y, e.p.z + mid.z), n: V3(-e.n.x, -e.n.y, e.n.z) };
+  };
+  // Once around, `down` cm below the mouth.
+  const ring = (t, y) => {
+    const a = t * Math.PI * 2;
+    const k = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
+    return at((Math.cos(a) * k * wide) / 2, y, mid.z + (Math.sin(a) * k * deep) / 2);
+  };
+  const lip = (t, down) => ring(t, mid.y + tall / 2 - down);
+  return { body, mid, mouth, deep, tall, top, at, lip, around: (y) => Array.from({ length: 96 }, (_, k) => ring(k / 96, y - top).p) };
+}
+
+export function stuffPocket(pk, p, ck, g) {
+  const { body, mid, mouth, deep, tall, top, at, lip } = stuffed(pk, p);
+  const cloth = body.mesh(fabric(ck, 'pack'), 0.42);
+  // Without the lid that closes the open end.
+  const { index, attributes: { position: v } } = cloth.geometry;
+  const keep = [];
+  for (let k = 0; k < index.count; k += 3) {
+    const t = [0, 1, 2].map((j) => index.getX(k + j));
+    const [a, b, c] = t.map((i) => V3(0, 0, 0).fromBufferAttribute(v, i));
+    const level = Math.abs(b.clone().sub(a).cross(c.clone().sub(a)).normalize().y) > 0.6;
+    if (!level || a.y > mouth(a.z) + 2) keep.push(...t);
+  }
+  cloth.geometry.setIndex(keep);
+  cloth.rotation.z = Math.PI;
+  cloth.position.copy(mid);
+  g.add(cloth);
+  // Inside of the mouth, and its coated edge.
+  const dark = plain('#1b1a17', 1);
+  dark.side = THREE.DoubleSide;
+  g.add(sheet((a, b) => { const e = lip(a, 0.1 + 7 * b); e.p.addScaledVector(e.n, -0.12); return e; }, 96, 6, 0, dark));
+  g.add(sewn((t) => lip(t, 0.75), 1, -0.1, 0.12, plain('#2b2a26', 0.55), 110));
+  // The webbing down its middle, over the straps.
+  const ys = [...new Set(pk.straps.filter((s) => s.type === 'compression').map((s) => s.y - top))];
+  const [y0, y1] = [mid.y - tall / 2 + 1, mid.y + tall / 2 - DROOP - 0.2];
+  const lift = (k) => {
+    const y = lerp(y0, y1, k / 90);
+    return 0.13 + 0.05 * Math.abs(Math.sin(y * 0.82)) + 0.5 * Math.max(...ys.map((s) => 1 - smooth((Math.abs(y - s) - 1.3) / 1.1)));
+  };
+  g.add(sewn((t) => at(0, lerp(y0, y1, t), mid.z + deep), PALS.webbing, (k) => lift(k) - 0.12, lift, webbingFor(pk, ck, 'side'), 90));
 }
 
 function kahakka(pk, ck, g) {

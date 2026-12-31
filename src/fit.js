@@ -33,7 +33,7 @@ export function analyze(pk, lo) {
       continue;
     }
     const [fw, fh] = it.def.footprint;
-    if (it.g.belt) continue;
+    if (it.g.belt || it.g.pocket) continue;
     if (it.g.short) {
       // One row short is how taller pouches hang on a cummerbund.
       const held = heldRows(it.g, it.def, it.p.row, it.p.col);
@@ -80,7 +80,7 @@ export function analyze(pk, lo) {
         continue;
       }
       if (crowded(pk, a.p, b.p)) {
-        add('err', `${label(a)} and ${label(b)} ${a.g.loop ? 'need the same space' : 'use the same webbing'}.`, a, b);
+        add('err', `${label(a)} and ${label(b)} ${a.g.loop || a.g.pocket ? 'need the same space' : 'use the same webbing'}.`, a, b);
         continue;
       }
       if (a.g.loop) continue;
@@ -147,11 +147,14 @@ export function totals(pk, lo, limit) {
   const size = loadoutBox(pk, lo);
   const dims = { w: size.max.x - size.min.x, h: size.max.y - size.min.y, d: size.max.z - size.min.z };
   const pouchVolume = defs.reduce((s, d) => s + (d.volume ?? 0), 0);
+  // The top of a pack's range counts its side pockets. One with a pouch in it holds only that.
+  const pockets = Object.keys(pk.faces).filter((f) => pk.faces[f].pocket);
+  const full = lo.pouches.filter((p) => pockets.includes(p.face)).length / (pockets.length || 1);
   const sorted = [dims.w, dims.h, dims.d].sort((a, b) => b - a);
   const lim = [...limit].sort((a, b) => b - a);
   return {
     dims,
-    volume: pk.volume.map((v) => v + pouchVolume),
+    volume: [pk.volume[0], pk.volume[1] - full * (pk.volume[1] - pk.volume[0])].map((v) => v + pouchVolume),
     weight: pk.weight + defs.reduce((s, d) => s + d.weight, 0),
     fits: sorted.every((v, i) => v <= lim[i] + 0.05),
   };

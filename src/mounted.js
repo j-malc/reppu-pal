@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { POUCHES } from './gear.js';
 import { recent } from './cache.js';
-import { bake } from './shapes.js';
+import { bake, clamp } from './shapes.js';
 import { clipsOn, isBelt, isCarrier, isDuffel, isSmall } from './layout.js';
 import { contactShade, press, seat, stick, weave } from './mount.js';
 import { flapSurface, onFace, packBody } from './bodies.js';
@@ -11,6 +11,7 @@ import { duffelSurface } from './duffel.js';
 import { smallSurface } from './smallpacks.js';
 import { buildPouch } from './pouches.js';
 import { packing } from './hookback.js';
+import { stuffPocket } from './daypack.js';
 
 // The surface a pouch lies on, at face coordinates (u, y).
 export function hostSurface(pk, face) {
@@ -46,12 +47,18 @@ const mounted = recent();
 export function buildMounted(pk, p, lo, from = p) {
   const def = POUCHES[p.type];
   const lie = def.style === 'trinket' ? { way: packing(def, from), turn: !!p.turn } : {};
-  const key = `${pk.key ?? pk.name}|${p.type}|${p.color}|${p.face}|${p.col}|${p.row}|${p.turn}|${lie.way}|${lo.lidRouting}|${lo.pouches.some((q) => clipsOn(POUCHES[q.type]))}`;
+  const key = `${pk.key ?? pk.name}|${p.type}|${p.color}|${p.face}|${p.col}|${p.row}|${p.turn}|${lie.way}|${lo.lidRouting}|${lo.pouches.some((q) => clipsOn(POUCHES[q.type]))}|${pk.faces[p.face].pocket && lo.packColor}`;
   // Always room for everything on this pack, so nothing on screen is let go.
   return mounted(key, lo.pouches.length + 24, () => {
     const s = seatOf(pk, p, lo);
     const all = new THREE.Group();
-    all.add(buildPouch(p.type, p.color, true, lie), weave(def, p.color, s));
+    const pouch = buildPouch(p.type, p.color, true, lie);
+    if (pk.faces[p.face].pocket) {
+      // Zip pulls and seams are pressed in by the cloth around them.
+      const { w, d } = def.dims;
+      all.add(press(bake(new THREE.Group().add(pouch)), (q) => { q.x = clamp(q.x, -w / 2, w / 2); q.z = Math.min(q.z, d); }));
+      stuffPocket(pk, p, lo.packColor, all);
+    } else all.add(pouch, weave(def, p.color, s));
     const g = press(bake(all), s.bend);
     if (s.rows.length || s.at) g.add(contactShade(pk, p, s, hostSurface(pk, p.face)));
     return g;

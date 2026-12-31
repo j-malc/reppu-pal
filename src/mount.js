@@ -180,6 +180,8 @@ export function seat(pk, p, surface, round, bumps = []) {
   const def = POUCHES[p.type];
   const hip = g?.hip ? g.hipBelt : null;
   const pose = pouchPose(pk, p);
+  // Stands in its pocket as it is.
+  if (g?.pocket) return { bend: () => {}, gap: pose.gap, rows: [] };
   const belt = (least) => aroundWaist(pk, p, (u) => beltFrame(pk, u), pose.gap, least);
   const bend = isBelt(pk) ? belt(def.of ? 20 : 0)
     : hip ? aroundWaist(pk, p, (u) => hipFrame(pk, p.face, u), pose.gap)

@@ -57,6 +57,25 @@ def run(t):
         page.keyboard.press('Control+z')
         t.ok(f'{pack}: and undo puts it back', len(pouches(page)) == 1)
 
+    # The side pockets of a Kahakka 25L take side pouches up to 6 L, one each.
+    choose(page, 'kahakka_25')
+    while pouches(page):
+        page.locator('#pouch-list .item button').first.click()
+        page.keyboard.press('Delete')
+    view('4')
+    drag(card('zipped_gp_3x3'), middle)
+    t.ok('nothing else goes in a side pocket', all(p['face'] not in ('left', 'right') for p in pouches(page)), pouches(page))
+    if pouches(page):
+        page.keyboard.press('Delete')
+    view('4')
+    drag(card('side_pouch_6l'), middle, 'side-pocket')
+    t.ok('a side pouch goes in a side pocket', [p['face'] for p in pouches(page)] == ['right'], pouches(page))
+    page.keyboard.press('m')
+    t.ok('and mirrors into the other one', [p['face'] for p in pouches(page)] == ['right', 'left'], pouches(page))
+    page.click('.card[data-type=side_pouch_4l]')
+    t.ok('a third one goes elsewhere', pouches(page)[-1]['face'] == 'front', pouches(page))
+    t.none('with pouches in both pockets there is nothing to warn about', page.locator('#problems li').all_inner_texts())
+
     choose(page, 'niukka_20')
     drag(card('zipped_gp_3x3'), shelf)
     t.ok('a pouch dropped back on the shelf is not added', pouches(page) == [])

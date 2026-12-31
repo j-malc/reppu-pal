@@ -100,7 +100,8 @@ export function hipFrame(pk, face, u, h = 0) {
 export function takes(g, def) {
   if (sticks(def)) return !!g.loop && (canLie(g, def, false) || canLie(g, def, true));
   if (g.loop) return false;
-  if (clipsOn(def)) return !g.hip;
+  if (clipsOn(def)) return !g.hip && !g.pocket;
+  if (g.pocket) return def.style === 'side' && def.volume <= g.pocket;
   if (g.turned && (def.style === 'side' || def.style === 'hip')) return false;
   if (g.narrow && def.footprint[0] > g.columns) return false;
   if (!g.columns || (g.tops && !g.gap && def.style === 'side')) return false;
@@ -532,6 +533,10 @@ export function pouchRect(pk, p) {
     }
     return { face: p.face, u0, u1: u0 + w, y0: top - h, y1: top, cu: u0 + w / 2, top, d: def.dims.d };
   }
+  if (g.pocket) {
+    const { w, h, d } = def.dims;
+    return { face: p.face, u0: -w / 2, u1: w / 2, y0: g.floor, y1: g.floor + h, cu: 0, top: g.floor + h, d };
+  }
   // A footprint wider than the grid (flagged by the fit checks) centers on the grid instead.
   const cu = gridU0(g) + (p.col + Math.min(def.footprint[0], g.columns) / 2) * PALS.colPitch;
   const top = rowTop(g, p.row) + def.palsTop + (g.hip ? hipY(g.hipBelt, hipS(g, cu)) : 0);
@@ -547,7 +552,7 @@ export function clampAnchor(g, def, col, row, turn = false) {
     return near.col === Infinity ? { col: 0, row: 0 } : { col: near.col, row: near.row };
   }
   if (g.belt) return { col: Math.min(Math.max(0, g.columns - def.footprint[0]), Math.max(0, col)), row: 0 };
-  if (clipsOn(def)) return { col: 0, row: 0 };
+  if (clipsOn(def) || g.pocket) return { col: 0, row: 0 };
   const [fw, fh] = def.footprint;
   const spare = g.rows - fh;
   // Where any one row holds a pouch, it can hang from the last.
@@ -595,6 +600,7 @@ function openAnchors(pk, type, face, others) {
   const g = pk.faces[face];
   const def = POUCHES[type];
   if (!takes(g, def)) return [];
+  if (g.pocket) return others.some((o) => o.face === face) ? [] : [{ face, col: 0, row: 0, cost: 0 }];
   const [fw, fh] = def.footprint;
   // Panels with only a couple of rows take anything one row can hold; the fit checks say how well.
   const need = g.sparse ? 1 : g.short ? Math.min(fh, 2) : Math.min(def.minRows ?? fh, g.hip ? g.rows : Infinity);

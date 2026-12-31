@@ -4,7 +4,7 @@ import { PALS, POUCHES } from './gear.js';
 import { fabric, plain, webbingFor } from './materials.js';
 import { V3, bake, gHook, lerp, ribbon, srBuckle } from './shapes.js';
 import { POUCH_STANDOFF, clipsOn, faceFrame, facePoint, lidBottom, pouchRect, rowTop, strapHeights } from './layout.js';
-import { sidePocket } from './daypack.js';
+import { sidePocket, stuffed } from './daypack.js';
 import { UP } from './webbing.js';
 import { lidFront, onFace, packBody } from './bodies.js';
 import { acrossOf } from './packharness.js';
@@ -436,6 +436,11 @@ function buildCompressionStrap(pk, lo, s) {
   for (const p of lo.pouches) {
     if (p.face !== s.side) continue;
     const r = pouchRect(pk, p);
+    if (pk.faces[p.face].pocket) {
+      const fr = faceFrame(pk, p.face);
+      for (const q of stuffed(pk, p).around(s.y)) { const { x, z } = facePoint(fr, q.x, 0, POUCH_STANDOFF + q.z); pts.push({ x, z }); }
+      continue;
+    }
     if (s.y + hw <= r.y0 || s.y - hw >= r.y1) continue;
     const y = Math.min(Math.max(s.y, r.y0 + 0.3), r.y1 - 0.3);
     for (const q of pouchSection(pk, lo, p, 'y', y)) pts.push({ x: q.x, z: q.z });

@@ -64,6 +64,7 @@ const underneath = (z = 0, apart = 3 * PALS.webbing) => {
 // Jääkäri packs in green and M05 have a tan-brown loop field, and brown ones a yellower one than other packs.
 const TAN_LOOP = { green: '#6e5b3c', m05: '#6a5739', brown: '#8b7a57' };
 
+// A pack's `had` says how many columns a face had in saves and links made before that count was corrected.
 export const PACKS = {
   jaakari_s: {
     name: 'Jääkäri S',
@@ -148,16 +149,18 @@ export const PACKS = {
     label: 57.6,
     harness: { type: 'padded', belt: 'jaakari_l' },
     faces: {
-      front: { columns: 6, rows: 5, topY: 41.4, blocked: [] },
+      // Its outer columns run on around the corners.
+      front: { columns: 8, rows: 5, topY: 41.4, blocked: [] },
       left:  { columns: 4, rows: 5, topY: 44, blocked: [] },
       right: { columns: 4, rows: 5, topY: 44, blocked: [] },
       bottom: underneath(-0.4, 11),
     },
     // Plain webbing near the bottom that the app doesn't mount pouches on.
-    trim: [{ y: 5.6, columns: 6 }],
+    trim: [{ y: 5.6, columns: 8 }],
+    had: { front: 6 },
     straps: [
-      { type: 'lid', face: 'front', u: -9.2, buckleY: 48.2, lowerBuckleY: 14.6 },
-      { type: 'lid', face: 'front', u: 9.2, buckleY: 48.2, lowerBuckleY: 14.6 },
+      { type: 'lid', face: 'front', u: -9.53, buckleY: 48.2, lowerBuckleY: 14.6 },
+      { type: 'lid', face: 'front', u: 9.53, buckleY: 48.2, lowerBuckleY: 14.6 },
       ...compression(41.4, [1, 4], 12.9),
     ],
     est: [
@@ -179,17 +182,18 @@ export const PACKS = {
     // Arched zip door to the lower compartment.
     door: { halfW: 13, y0: 3, y1: 30.5 },
     toolLoops: [-5.8, 6.6],
+    had: { front: 6 },
     faces: {
       // The door's zip interrupts the webbing: four rows above it, four on it.
-      front: { columns: 6, rows: 10, topY: 53.3, blocked: [], gap: [4, 5] },
+      front: { columns: 7, rows: 10, topY: 53.3, blocked: [], gap: [4, 5] },
       left:  { columns: 5, rows: 7, topY: 55.8, blocked: [] },
       right: { columns: 5, rows: 7, topY: 55.8, blocked: [] },
       // The front row lies right behind the front edge.
       bottom: underneath(0, 15.8),
     },
     straps: [
-      { type: 'lid', face: 'front', u: -6.6, buckleY: 56, lowerBuckleY: 28 },
-      { type: 'lid', face: 'front', u: 6.6, buckleY: 56, lowerBuckleY: 28 },
+      { type: 'lid', face: 'front', u: -7.62, buckleY: 56, lowerBuckleY: 28 },
+      { type: 'lid', face: 'front', u: 7.62, buckleY: 56, lowerBuckleY: 28 },
       ...[52.03, 22.4].flatMap((y) => [
         { type: 'compression', side: 'left', y, buckleU: -14.6 },
         { type: 'compression', side: 'right', y, buckleU: 14.6 },
@@ -270,6 +274,9 @@ const twoRows = (top, low, rows) => ({
   gap: Array.from({ length: rows - 2 }, (_, k) => k + 1),
   tops: [top, ...Array.from({ length: rows - 2 }, (_, k) => top - ((k + 1) * (top - low)) / (rows - 1)), low],
 });
+// An open-topped side pocket that takes a side pouch of up to so many liters. Nothing is woven into it, so it counts as one
+// cell. `floor` is how far up the pouch stands.
+const slipIn = (liters) => ({ pocket: liters, floor: 1.4, columns: 1, rows: 1, topY: PALS.webbing, blocked: [] });
 // Compression straps closed with steel G-hooks at the front corners.
 const hooked = (ys, more) => ys.flatMap((y) => ['left', 'right'].map((side) => ({ type: 'compression', side, y, ...more(side === 'left' ? -1 : 1) })));
 
@@ -310,14 +317,16 @@ Object.assign(PACKS, {
     loopField: { w: 15, h: 10, y: 46.6, crossed: true, tag: true },
     harness: { type: 'day', plainBack: true, webBelt: true },
     sidePockets: { h: 33 },
-    faces: { front: twoRows(31.3, 10.5, 5), bottom: underneath(-2.6) },
+    faces: { front: twoRows(31.3, 10.5, 5), left: slipIn(6), right: slipIn(6), bottom: underneath(-2.6) },
+    faceNames: { left: 'Left side pocket', right: 'Right side pocket' },
     straps: [
       { type: 'lid', face: 'front', u: -6.6, buckleY: 35.7, tail: 15, underRows: true },
       { type: 'lid', face: 'front', u: 6.6, buckleY: 35.7, tail: 15, underRows: true },
       ...hooked([30, 9.2], (s) => ({ buckleU: s * 12.6 })),
     ],
     est: [
-      'Lid, side pouch and strap positions are scaled from product photos',
+      'Lid, side pocket and strap positions are scaled from product photos',
+      'A side pocket with a pouch in it is drawn from what an owner says, not from a photo',
     ],
   },
   niukka_20: {

@@ -287,7 +287,7 @@ export function createUI(actions, thumbnail) {
     badge.textContent = problems.length;
     badge.className = problems.some((f) => f.level === 'err') ? 'err' : '';
 
-    $('carry').querySelector('summary').textContent = t.fits ? 'Fits carry-on' : 'Too big for carry-on';
+    $('carry').querySelector('summary').textContent = t.fits ? 'Fits airline carry-on size' : 'Too big for airline carry-on';
     $('carry').open = store.showLimit;
     store.limit.forEach((v, i) => { if (document.activeElement !== $(`lim-${i}`)) $(`lim-${i}`).value = v; });
 

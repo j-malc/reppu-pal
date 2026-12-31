@@ -17,9 +17,10 @@ This is an unofficial fan project. It is not made by, affiliated with or endorse
 - Plate carrier: Varjelus, with a PALS placard, a 3x2 magazine placard or neither, side armour bags, a groin flap and comfort pads. The waist sets how far the cummerbund wraps.
 - Click or tap a pouch on the shelf to add it to the best open spot, or drag it onto the pack.
 - Drag a pouch along its webbing or around to another side, or off the pack to remove it. On a phone, tap it first; swiping anywhere else turns the pack.
+- Side pouches up to 6L also go in the side pockets of the Kahakka 25L.
 - On a duffel, trinket pouches and organizers go anywhere their hook has loop to hold on to, upright or on their side.
 - The Jääkäri L and XL, Kantamus, Kahakka and Niukka packs also take pouches underneath, and the hip belts of the bigger packs take small ones.
-- Loadout lists what is on the pack and warns about problems the picture can't show. Kits saves loadouts by name, and makes a link that opens the current one on someone else's screen.
+- Loadout lists what is on the pack and warns about problems the picture can't show, and says whether it is within an airline's carry-on size, which you can change. Kits saves loadouts by name, and makes a link that opens the current one on someone else's screen.
 
 | Key | Does |
 |---|---|

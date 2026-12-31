@@ -43,6 +43,19 @@ def run(t):
     places = [(p['face'], p['col'], p['row']) for p in lo['pouches']]
     t.ok('crowded pouches move apart', len(set(places)) == len(places) and places[1] != ('front', 1, 0), places)
 
+    # Saves from before the front of the Jääkäri L got its missing columns, which then stay put.
+    old = {'packId': 'jaakari_l', 'loadouts': {'jaakari_l': {'pouches': [{'type': 'zipped_gp_3x3', 'color': 'black', 'face': 'front', 'col': 0, 'row': 0}]}},
+           'kits': [{'name': 'Old L', 'packId': 'jaakari_l', 'loadout': {'pouches': [{'type': 'zipped_gp_3x3', 'color': 'black', 'face': 'front', 'col': 3, 'row': 0}]}}]}
+    page = t.open(saved=json.dumps(old))
+    page.click('#pack-colors [data-key=brown]')
+    for when in ['at first', 'after a reload']:
+        s = saved(page)
+        cols = [lo['pouches'][0]['col'] for lo in [s['loadouts']['jaakari_l'], s['kits'][0]['loadout']]]
+        t.ok(f'a Jääkäri L from before keeps its pouches in place, {when}', cols == [1, 4], cols)
+        page.reload()
+        tick(page)
+        page.click('#pack-colors [data-key=green]')
+
     # Saves from before the app was renamed.
     page = t.open()
     page.evaluate("([key, text]) => { localStorage.clear(); localStorage.setItem(key, text); }", ['savotta-pal:v2', json.dumps(

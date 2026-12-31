@@ -37,11 +37,24 @@ ROUND_TRIP = """async () => {
   return [...new Set(bad)];
 }"""
 
+# Links from before the front of the Jääkäri L and XL got its missing columns: a pouch stays as near as it can to where
+# it was, a pair stays a pair, and nothing else moves.
+OLDER = """async () => {
+  const H = await import('./src/share.js');
+  const at = (hash) => H.fromHash(hash).loadout.pouches.map((p) => p.col).join();
+  const pair = (a, b) => `/zipped-gp-3x3.black.front.${a}.0/zipped-gp-3x3.black.front.${b}.0`;
+  return [
+    ['#v1/jaakari-l.black.under.none' + pair(0, 3), '1,4'], ['#v2/jaakari-l.black.under.none' + pair(0, 3), '0,3'],
+    ['#v1/jaakari-xl.black.under.none' + pair(0, 3), '0,4'], ['#v2/jaakari-xl.black.under.none' + pair(0, 3), '0,3'],
+    ['#v1/jaakari-l.black.under.none/side-pouch-4l.black.left.1.0', '1'], ['#v1/kantamus-40.black.under.none' + pair(0, 3), '0,3'],
+  ].filter(([hash, cols]) => at(hash) !== cols).map(([hash, cols]) => `${hash} gives ${at(hash)}, not ${cols}`);
+}"""
+
 PACK = '#v1/jaakari-l.green.under.none/'
 # name: (what follows the address, how many pouches it may show, None for the default loadout with a message)
 HOSTILE = {
     'version only': ('#v1', None),
-    'a newer version': ('#v2/jaakari-l.green', None),
+    'a newer version': ('#v3/jaakari-l.green', None),
     'a broken plate carrier': ('#v1/varjelus.pink.1e9.constructor.x/mag-1.black.placard.0.0', 0),
     'an unknown pack': ('#v1/nope.green', None),
     'a built-in name as pack': ('#v1/constructor.green', None),
@@ -68,6 +81,7 @@ def run(t):
 def copying(t):
     page = visit(t, **CLIPBOARD)
     t.none('every pack, filled up, comes back from its link unchanged', page.evaluate(ROUND_TRIP))
+    t.none('older links put pouches where they were', page.evaluate(OLDER))
     choose(page, 'jaakari_l')
     page.click('#pouch-list .item button')
     page.fill('[data-note]', 'private <b>note</b>')
@@ -76,7 +90,7 @@ def copying(t):
     page.click('#share-link')
     page.wait_for_function("document.getElementById('share-link').textContent === 'Link copied'")
     link = page.evaluate('navigator.clipboard.readText()')
-    t.ok('the link is this page', link.startswith(t.url + '#v1/jaakari-l.'), link)
+    t.ok('the link is this page', link.startswith(t.url + '#v2/jaakari-l.'), link)
     t.ok('notes stay out of it', 'private' not in link)
     t.ok('it has nothing chats would break', all(c.isalnum() or c in '/#.-' for c in link[len(t.url):]), link)
     pack, lo = shown(page)
@@ -129,7 +143,7 @@ def phone(t):
     page.tap('#share-link')
     page.wait_for_function('shared.length === 2')
     shared = page.evaluate('shared')
-    t.ok('phones get the share sheet', len(shared) == 2 and '#v1/' in shared[0]['url'], shared)
+    t.ok('phones get the share sheet', len(shared) == 2 and '#v2/' in shared[0]['url'], shared)
     t.ok('closing it is not an error', page.evaluate(TOAST) == '' and page.inner_text('#share-link') == 'Share link')
     t.shot(page, 'phone')
 
@@ -146,4 +160,4 @@ def preview(t):
     page.wait_for_function("document.getElementById('share-link').textContent === 'Link copied'")
     link = page.evaluate('navigator.clipboard.readText()')
     # Holds after launch too, when index.html has the real address.
-    t.ok('an embedded copy links to the public site', link.startswith('https://') and '/#v1/' in link, link)
+    t.ok('an embedded copy links to the public site', link.startswith('https://') and '/#v2/' in link, link)

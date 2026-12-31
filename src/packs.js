@@ -296,8 +296,8 @@ function makePack(pk, ck) {
   }
 
   for (const [face, grid] of Object.entries(pk.faces)) {
-    // Hip belts bring their own webbing.
-    if (grid.hip) continue;
+    // Hip belts bring their own webbing, and side pockets have none.
+    if (grid.hip || grid.pocket) continue;
     const u0 = gridU0(grid);
     for (let r = 0; r < grid.rows; r++) {
       if (grid.gap?.includes(r)) continue;
