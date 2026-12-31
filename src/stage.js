@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALS, POUCHES } from './gear.js';
 import { buildMounted, buildPack, buildPatch, buildPouch, buildStraps } from './models.js';
-import { BELT_Y, POUCH_STANDOFF, beltFrame, bestSpot, cells, clampAnchor, clipsOn, faceFrame, facePoint, freePlaces, gridU0, hasCell, hipFrame, isBelt, isCarrier, isDuffel, isSmall, lies, loadoutBox, nearestPlace, nearestRow, patchShows, pouchPose, pouchRect, rowTop, takes } from './layout.js';
+import { BELT_Y, POUCH_STANDOFF, beltFrame, bestSpot, cellKey, cells, clampAnchor, clipsOn, faceFrame, facePoint, freePlaces, gridU0, hasCell, hipFrame, isBelt, isCarrier, isDuffel, isSmall, lies, loadoutBox, nearestPlace, nearestRow, patchShows, pouchPose, pouchRect, rowTop, takes } from './layout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const HIGHLIGHT = '#e8b04a';
@@ -282,7 +282,9 @@ export function createStage(viewport, hooks) {
       if (dragging && fr.n.dot(camera.position.clone().sub(controls.target)) < 0) continue;
       for (let c = 0; c < grid.columns; c++) for (let r = 0; r < grid.rows; r++) {
         if (grid.gap?.includes(r)) continue;
-        const key = `${face}:${c},${r}`;
+        const key = cellKey(grid, face, c, r);
+        // Webbing that belongs to another face is marked there.
+        if (!key.startsWith(`${face}:`)) continue;
         const n = use.get(key) ?? 0;
         const blocked = grid.blocked.includes(c);
         const color = n > 1 ? '#e8573f' : active.has(key) ? HIGHLIGHT : n === 1 ? '#8fa862' : blocked ? '#c08a4a' : '#ffffff';
@@ -444,6 +446,7 @@ export function createStage(viewport, hooks) {
       if (n.dot(dir) < 0.18) setView(facing('three') > 0.35 ? 'three' : ['front', 'left', 'right', 'back', 'under'].sort((a, b) => facing(b) - facing(a))[0]);
       return;
     }
+    if (pk.faces[face].corner) { if (n.dot(dir) < 0.18) setView(pk.faces[face].corner.side > 0 ? 'three' : 'left'); return; }
     if (n.dot(dir) < 0.18) setView(isCarrier(pk) && pk.faces[face].hip ? (face === 'hip_left' ? 'right' : 'left') : pk.faces[face].hip ? face.replace('hip_', '') : face === 'bottom' ? 'under' : face === 'lid' ? 'three' : ['front', 'placard', 'flap'].includes(face) ? 'three' : face);
   }
 
@@ -585,10 +588,12 @@ export function createStage(viewport, hooks) {
     if (hit && isBelt(pk) && !d.fresh) hit.off = Math.hypot(hit.miss, Math.max(0, Math.abs(hit.y - d.dy - pouchRect(pk, d.p).top) - 1));
     if (hit && pk.faces[d.p.face].hip && !d.fresh) hit.off = Math.hypot(hit.du, Math.max(0, Math.abs(hit.y - d.dy - pouchRect(pk, d.p).top) - 4));
     // Stay on this face until the pointer clearly leaves it, then take whichever face it is over.
-    if (!hit || hit.off > 3 || d.fresh || d.offered) {
+    // Past the last whole column on the front of a Hatka comes its corner.
+    const turning = hit && d.p.face === 'front' && !!pk.faces.corner_left && takes(pk.faces.corner_left, def) && Math.abs(hit.u - d.du) > 10.5;
+    if (!hit || hit.off > 3 || turning || d.fresh || d.offered) {
       // The bag of a hip pack hides its wings.
       const bag = pk.kind === 'hip' && onPlane(pk, 'front')?.off === 0;
-      const allowed = clipsOn(def) ? ['front'] : Object.keys(pk.faces).filter((f) => !pk.faces[f].shut && !(bag && pk.faces[f].hip) && takes(pk.faces[f], def));
+      const allowed = clipsOn(def) ? ['front'] : Object.keys(pk.faces).filter((f) => !pk.faces[f].shut && !(bag && pk.faces[f].hip) && !(turning && f === 'front') && takes(pk.faces[f], def));
       const other = allowed.map((f) => onPlane(pk, f, lift)).filter((h) => h && h.off < 4).sort((a, b) => a.off - b.off || a.t - b.t)[0];
       if (other && (other.face !== d.p.face || d.fresh || d.offered)) {
         const g = pk.faces[other.face];

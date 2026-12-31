@@ -28,6 +28,7 @@ export const onFace = (pk, face, u, y) => packBody(pk).eval(wrapPoint(pk, face, 
 // Face coordinates past the flat part of a panel run on around the corner.
 function wrapPoint(pk, face, u, y) {
   const fr = faceFrame(pk, face);
+  if (pk.faces[face]?.corner) return facePoint(fr, u, y, 0);
   const r = packBody(pk).r;
   const flat = fr.width / 2 - r;
   const over = Math.abs(u) - flat;

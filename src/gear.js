@@ -40,7 +40,7 @@ export const PATCHES = {
   mood_mad:     { maker: 'Varusteleka', name: 'Mood Patch: Mad', w: 13, h: 5, art: 'mad', bg: '#615e48', ink: '#151515', edge: '#8e8a62' },
 };
 
-export const FACE_NAMES = { lid_in: 'Inside the lid', door: 'Inside the zipped pouch', pals_left: 'Front left', pals_right: 'Front right', placard: 'Placard', flap: 'Groin flap', back: 'Back', hip_left: 'Left hip belt', hip_right: 'Right hip belt', bottom: 'Bottom', belt: 'Belt', front: 'Front', left: 'Left', right: 'Right', lid: 'Lid' };
+export const FACE_NAMES = { corner_left: 'Front left corner', corner_right: 'Front right corner', lid_in: 'Inside the lid', door: 'Inside the zipped pouch', pals_left: 'Front left', pals_right: 'Front right', placard: 'Placard', flap: 'Groin flap', back: 'Back', hip_left: 'Left hip belt', hip_right: 'Right hip belt', bottom: 'Bottom', belt: 'Belt', front: 'Front', left: 'Left', right: 'Right', lid: 'Lid' };
 
 // Face grids: `topY` is the height above the pack bottom of the top edge of the first webbing row.
 // On the lid (top of the fold-over flap) "up" points toward the hinge at the back, and `topY` is
@@ -359,6 +359,14 @@ export const HATKA_ROWS = [31.3, 26.52, 11.28, 6.2];
 export const HATKA_LOOP = 33.3;
 // The three lower rows, with room for two more between the pairs.
 const hatkaRows = (columns, u0) => ({ columns, rows: 5, topY: HATKA_ROWS[1] + PALS.webbing / 2, ...(u0 !== undefined && { u0 }), blocked: [], sparse: true, gap: [1, 2] });
+// Two channels around a front corner, beside the loop field and below it, on all four rows. Something there lies across the
+// corner: `at` is the middle of the cloth it lies on, seen from above, and `turn` how far around that looks from the front.
+// The top row can only be used here. Lower down it is the same webbing as the last column on the front, and that on the side.
+const hatkaCorner = (side) => ({
+  columns: 2, rows: 6, topY: HATKA_ROWS[0] + PALS.webbing / 2, tops: [HATKA_ROWS[0], HATKA_ROWS[1], 21.44, 16.36, HATKA_ROWS[2], HATKA_ROWS[3]].map((y) => y + PALS.webbing / 2), gap: [2, 3],
+  blocked: [], sparse: true, narrow: true, corner: { side, at: [side * 11, 5.2], turn: 47 },
+  shares: side > 0 ? [['front', 5], ['right', 0]] : [['left', 0], ['front', 0]],
+});
 // Worn by itself. Its bag is the one drawn for riding on a bigger pack.
 Object.assign(PACKS, {
   hatka_12: {
@@ -372,12 +380,14 @@ Object.assign(PACKS, {
     // Its shoulder straps stand up to `top`.
     harness: { type: 'hatka', top: 52 },
     // Four rows, in two pairs, run around the front from one side seam to the other: four channels either way from the
-    // middle, and a short end. The outer ones are on its sides. The top row is mostly under the loop field, so nothing
-    // goes on it.
+    // middle, and a short end. The outer ones are on its sides. The top row is mostly under the loop field, so only its
+    // corners take anything.
     faces: {
       front: hatkaRows(6),
       left: { ...hatkaRows(1, 1.1), narrow: true },
       right: { ...hatkaRows(1, -4.9), narrow: true },
+      corner_left: hatkaCorner(-1),
+      corner_right: hatkaCorner(1),
     },
     straps: [],
     est: [
@@ -520,7 +530,9 @@ Object.assign(PACKS, {
 // wings of a hip pack, or on the front of a chest pack, where `channelU` is how far from the middle the open channel
 // on either side of its loop is. `wing` is how far a wing goes beyond the edge of the pack, and `wingBox` whether
 // the belt is sewn to it with a crossed box. `topLoops` is how far from the middle the loops at the top of the back are,
-// and `zipEnd` how high up its sides the zip ends.
+// and `zipEnd` how high up its sides the zip ends. The Askare is made another way: `sewn` says how. Its webbing is two
+// channels on either side of its loop field, `channelU` from the middle, in two rows with room for another between them,
+// and 2 x 2 on both sides, all listed by their middles. Its wings are bare, and its belt is wider.
 const SMALL = { straps: [], lid: { type: 'none' } };
 Object.assign(PACKS, {
   kukkaro: {
@@ -557,6 +569,23 @@ Object.assign(PACKS, {
     topLoops: 6.9,
     faceNames: { hip_left: 'Right wing', hip_right: 'Left wing' },
     est: ['Drawn packed, so a little taller and fuller than the listed size', 'Wing and webbing positions are scaled from product photos', 'Waist shape is a plain oval'],
+  },
+  askare_7: {
+    ...SMALL,
+    kind: 'hip',
+    name: 'Askare',
+    dims: { w: 35, h: 20, d: 9 },
+    volume: [7, 7],
+    weight: 445,
+    waist: { min: 75, max: 145 },
+    loopField: { w: 15, h: 10, y: 10.8 },
+    sewn: { front: [14.61, 6.99], sides: [10.4, 5.32], wing: [10, 4.2], belt: 4 },
+    channelU: 12.3,
+    bandY: 14.5,
+    wing: 8.3,
+    topLoops: 9.4,
+    faceNames: { hip_left: 'Right wing', hip_right: 'Left wing', pals_left: 'Front, right side', pals_right: 'Front, left side', left: 'Right side', right: 'Left side' },
+    est: ['Webbing and wing positions are scaled from product photos', 'Waist shape is a plain oval', 'How short the belt goes is a guess'],
   },
   rintamus: {
     ...SMALL,
@@ -1063,6 +1092,7 @@ export const DEFAULT_LOADOUTS = {
   keikka_80: { pouches: [], packColor: 'green', patch: null, lid: true, door: true },
   kukkaro: { pouches: [], packColor: 'green', patch: null, waist: 95 },
   suur_kukkaro: { pouches: [], packColor: 'brown', patch: null, waist: 95 },
+  askare_7: { pouches: [], packColor: 'green', patch: null, waist: 95 },
   rintamus: { pouches: [], packColor: 'm05', patch: null },
   kahakka_15: { pouches: [], packColor: 'green', patch: 'happy_green', lidRouting: 'under' },
   kahakka_25: { pouches: [], packColor: 'm05', patch: 'happy_green', lidRouting: 'under' },

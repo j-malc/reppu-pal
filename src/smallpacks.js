@@ -1,5 +1,5 @@
-// Hip packs and the chest pack: Kukkaro, Suur-Kukkaro and Rintamus, worn or hung on other gear. Units are cm.
-// All three are one bag in different sizes, made in a pouch's frame: x across, y up from its top edge, z out
+// Hip packs and the chest pack: Kukkaro, Suur-Kukkaro, Askare and Rintamus, worn or hung on other gear. Units are cm.
+// All but the Askare are one bag in different sizes, made in a pouch's frame: x across, y up from its top edge, z out
 // from its back. Worn, it is moved to where the pack is.
 import * as THREE from 'three';
 import { PACKS, PALS } from './gear.js';
@@ -8,6 +8,7 @@ import { SoftBody, V3, bake, clamp, cord, drape, lerp, ribbon, sewn, sheet, slab
 import { filled } from './layout.js';
 import { LOOP, UP, overTop } from './webbing.js';
 import { stitches, zipPull } from './pouches.js';
+import { askareBag, askareBody } from './specialpouches.js';
 import { buildChestHarness } from './chestharness.js';
 import { recent } from './cache.js';
 
@@ -39,6 +40,17 @@ const threadOf = (ck) => plain(THREAD[ck], 1);
 const bags = new Map();
 function bagOf(pk) {
   if (bags.has(pk.name)) return bags.get(pk.name);
+  if (pk.sewn) {
+    // An Askare has a bag of its own, which is drawn with the pouches.
+    const { w, h, d } = pk.dims;
+    const body = askareBag(w, h, d);
+    const cloth = (x, y) => body.eval(V3(x, y, d));
+    const { w: lw, h: lh, y: ly } = pk.loopField;
+    const face = (x, y) => { const e = cloth(x, y); if (Math.abs(x) < lw / 2 + 0.2 && Math.abs(y - ly + h) < lh / 2 + 0.2) e.p.addScaledVector(e.n, 0.32); return e; };
+    const bag = { body, wide: w, h, r: body.r, front: d - 0.9, back: 0.9, cloth, face, plate: face, behind: (x, y) => body.eval(V3(x, y, 0)), side: (sx, y, z) => body.eval(V3((sx * w) / 2, y, z)) };
+    bags.set(pk.name, bag);
+    return bag;
+  }
   const { wide, tall: h, back, front, deep } = filled(pk);
   // Its corners are nearly square at the seams. The cloth of the front goes a little beyond its seam before it turns.
   const [r, edge] = [0.45, front + 0.3];
@@ -257,6 +269,7 @@ function loops(g, pk, ck, out) {
   }, PALS.webbing * 0.96, 0, 0.14, fabric(ck, 'web'), 18));
   for (const s of pk.topLoops ? [-1, 1] : []) {
     loop(body.eval(V3(s * pk.topLoops, 0, back)).p, out, V3(0, -out.z, out.y));
+    if (pk.sewn) loop(body.eval(V3(s * pk.topLoops, -h, back)).p, V3(0, -0.3, -0.95), V3(0, -0.95, 0.3));
     if (pk.kind === 'chest') loop(side(s, 2.6 - h, back).p, V3(s * 0.94, 0, -0.34), V3(s * 0.34, 0, 0.94));
   }
 }
@@ -264,6 +277,11 @@ function loops(g, pk, ck, out) {
 // The bag without what it is worn by.
 function sewBag(g, pk, ck, { pulls = 1, park = 0, down = V3(0, -1, 0), pad = 1.25 } = {}) {
   const bag = bagOf(pk);
+  if (pk.sewn) {
+    g.add(askareBody(pk.dims.w, pk.dims.h, pk, ck));
+    backPanel(g, pk, bag, ck, pad);
+    return;
+  }
   g.add(bag.body.mesh(fabric(ck, 'body'), 0.55));
   seam(g, bag, bag.front + 0.17, -0.27, ck);
   seam(g, bag, bag.back - 0.12, 0.27, ck);
@@ -287,12 +305,14 @@ export function smallSurface(pk, face) {
     e.p.addScaledVector(e.n, LOOP + 0.3);
     return e;
   };
-  const on = { bottom: (u, y) => bag.under(-y, u - pk.back), front: (u, y) => bag.face(u, y - h) }[face] ?? beside;
+  // On its sides u runs front to back, and an Askare's webbing in front lies over other webbing.
+  const along = (sx) => (u, y) => bag.side(sx, y - h, -sx * u - pk.back);
+  const on = pk.sewn ? { front: (u, y) => bag.face(u, y - h), left: along(-1), right: along(1) }[face] ?? ((u, y) => { const e = bag.cloth(u, y - h); e.p.addScaledVector(e.n, 0.2); return e; }) : { bottom: (u, y) => bag.under(-y, u - pk.back), front: (u, y) => bag.face(u, y - h) }[face] ?? beside;
   return (u, y) => { const e = on(u, y); e.p.y += h; e.p.z += pk.back; return e; };
 }
 
 // How deep a wing is at the bag, and at its tip.
-const [DEEP, TIP] = [10.8, 2.6];
+const wingOf = (pk) => pk.sewn?.wing ?? [10.8, 2.6];
 // Half the thickness of its two layers.
 const LAYERS = 0.16;
 
@@ -301,6 +321,7 @@ const LAYERS = 0.16;
 function wing(g, pk, sx, ck) {
   const bag = bagOf(pk);
   const { h } = bag;
+  const [DEEP, TIP] = wingOf(pk);
   // Of the two camos, only M05 has it on this webbing too.
   const [skin, web] = ['body', ck === 'm05' ? 'printweb' : 'web'].map((part) => fabric(ck, part));
   const start = pk.dims.w / 2;
@@ -337,6 +358,7 @@ function wing(g, pk, sx, ck) {
     const [a, y0, y2] = [side - 1.8, top - 0.5, top - 2.1];
     for (const line of [[a, y0, side, y0], [a, y2, side, y2], [a, y0, a, y2], [a, y0, side, y2], [a, y2, side, y0]]) row(...line);
   } else row(tip - 2.8, top - 0.35, tip - 2.8, top - 2.4);
+  if (pk.sewn) return;
   // Two loops for a pouch. They stand open: out of the seam, and folded in again under their own end, as far out as
   // the slant leaves room.
   const end = cut(pk.bandY - PALS.rowPitch - PALS.webbing / 2) - start;
@@ -361,23 +383,27 @@ function lay(o, { p, n }, off) {
 function waistbelt(g, pk, ck) {
   const { line } = pk;
   const [web, hardware] = [fabric(ck, 'web'), fabric(ck, 'hardware', pk.hardware)];
+  // Wider webbing takes bigger hardware.
+  const wide = pk.sewn?.belt ?? PALS.webbing;
+  const size = wide / PALS.webbing;
+  const sized = (o) => { o.scale.setScalar(size); return o; };
   // It fills the tip of the wing.
-  const y = pk.bandY + 1.5 - TIP / 2;
+  const y = pk.bandY + 1.5 - wingOf(pk)[1] / 2;
   const tip = pk.dims.w / 2 + pk.wing;
-  const buckle = tip + 4.6;
+  const buckle = tip + 2.6 + 2 * size;
   const slider = 5;
   // Distance along it from the end of the right wing.
   const run = 2 * line.length - tip - buckle;
   const at = (q) => line.at(tip + q < line.length ? -tip - q : 2 * line.length - tip - q, y);
-  const strip = (from, to, inner, outer, count, place = at) => g.add(sewn((t) => place(lerp(from, to, t)), PALS.webbing, inner, outer, web, count));
-  strip(-0.1, run - 2, -0.07, 0.07, 150);
-  strip(slider, run - 2, 0.09, 0.23, 150);
-  g.add(lay(slide(hardware), at(slider), 0));
-  const over = (up) => (k) => up + 0.42 * Math.sin((Math.PI * k) / 10) ** 0.5;
-  strip(slider - 0.95, slider + 0.95, over(0), over(0.14), 10);
+  const strip = (from, to, inner, outer, count, place = at) => g.add(sewn((t) => place(lerp(from, to, t)), wide, inner, outer, web, count));
+  strip(-0.1, run - 2 * size, -0.07, 0.07, 150);
+  strip(slider, run - 2 * size, 0.09, 0.23, 150);
+  g.add(sized(lay(slide(hardware), at(slider), 0)));
+  const over = (up) => (k) => up + 0.42 * size * Math.sin((Math.PI * k) / 10) ** 0.5;
+  strip(slider - 0.95 * size, slider + 0.95 * size, over(0), over(0.14), 10);
   // The other half of the buckle is on a short doubled piece.
-  for (const up of [-0.14, 0]) strip(tip - 0.1, buckle - 2, up, up + 0.13, 8, (s) => line.at(s, y));
-  g.add(lay(srBuckle(hardware, web), line.at(buckle, y), -0.12));
+  for (const up of [-0.14, 0]) strip(tip - 0.1, buckle - 2 * size, up, up + 0.13, 8, (s) => line.at(s, y));
+  g.add(sized(lay(srBuckle(hardware, web), line.at(buckle, y), -0.12)));
 }
 
 // The bag is the same at every waist, so it isn't sewn again at each step of the slider.

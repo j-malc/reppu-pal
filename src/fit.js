@@ -66,7 +66,11 @@ export function analyze(pk, lo) {
       const [a, b] = [items[i], items[j]];
       if (a.p.face !== b.p.face) {
         if (a.g.loop) continue;
-        if (a.g.hip || b.g.hip) {
+        if (crowded(pk, a.p, b.p)) {
+          add('err', `${label(a)} and ${label(b)} use the same webbing.`, a, b);
+          continue;
+        }
+        if (a.g.hip || b.g.hip || a.g.corner || b.g.corner) {
           const deep = clash(pk, a.p, b.p);
           if (deep > SNUG) add('warn', `${label(a)} and ${label(b)} push into each other by ${cm(deep)}.`, a, b);
           continue;

@@ -102,6 +102,14 @@ def run(t):
     drag(card('mag_ot_pistol'), (middle[0] - 30, box['y'] + box['height'] * 0.72))
     t.ok('a small pouch goes on its side', [p['face'] for p in pouches(page)] == ['front', 'right'], pouches(page))
     t.shot(page, 'hatka')
+    # Beside the loop field, where both upper rows can be used.
+    view('1')
+    drag(card('zipped_gp_2x2'), (middle[0] + 105, middle[1] - 55), 'hatka-corner')
+    got = pouches(page)
+    t.ok('one goes around the corner beside the loop field', [(p['face'], p['row']) for p in got][2:] == [('corner_right', 0)], got)
+    t.none('held by two rows, and in nobody\'s way', [s for s in page.locator('#problems li').all_inner_texts() if 'GP 2x2' in s])
+    page.click('#act-mirror')
+    t.ok('and mirrors to the other corner', [(p['face'], p['row']) for p in pouches(page)][3:] == [('corner_left', 0)], pouches(page))
 
     choose(page, 'niukka_20')
     drag(card('zipped_gp_3x3'), shelf)

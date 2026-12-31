@@ -18,7 +18,7 @@ function onPanel(pk, p, surface, round, bumps, rigid) {
   const { w, h, d } = POUCHES[p.type].dims;
   const nx = Math.ceil(w / 1.2);
   const ny = Math.ceil(h / 1.2);
-  const flat = fr.width / 2 - round;
+  const flat = pk.faces[p.face].corner ? 4.6 : fr.width / 2 - round;
   const mid = fr.mid ?? 0;
   const dip = [];
   // The cloth alone, and the full height of a strap or buckle on it, which nothing hard can give way to.

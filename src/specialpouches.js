@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { HATKA_LOOP, HATKA_ROWS, PALS } from './gear.js';
 import { UV_SPAN, fabric, plain } from './materials.js';
-import { SoftBody, V3, box, cord, drape, lerp, mesh, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
-import { BACK, LOOP, UP, curvedLoopPanel, loopPanel, overTop, palsRow, panel } from './webbing.js';
+import { SoftBody, V3, box, cord, drape, lerp, mesh, ribbon, sewn, sheet, slab, smooth, srBuckle } from './shapes.js';
+import { BACK, LOOP, UP, curvedLoopPanel, overTop, palsRow, panel } from './webbing.js';
 import { backStraps, cup, hatkaLoop, overBrow, piping, pouchBody, stitches, zipPull, zipPulls } from './pouches.js';
 import { aroundBar } from './strapends.js';
 
@@ -274,14 +274,20 @@ function webStrip(fn, nx, ny, thick, material, su, sv) {
   return mesh(geo, material);
 }
 
+// The bag of an Askare, W across and H high, with its top edge at y = 0 and its back at z = 0.
+export const askareBag = (W, H, d) => new SoftBody(W, H, d, { r: 2.4, crown: [0.8, 0.7, 1], wrinkle: 0.25, seed: 5, center: [0, -H / 2, d / 2] });
+// How far the middles of its webbing are below that edge: the two rows on the front, and the two on both sides.
+const [ASKARE_FRONT, ASKARE_SIDES] = [[5.39, 13.01], [9.6, 14.68]];
+const ASKARE_LOOP = { green: '#5b5b46', brown: '#af9676' };
+
 // Askare hip pack, W across and H high.
-function askareBody(W, H, def, ck, down = V3(0, -1, 0)) {
+export function askareBody(W, H, def, ck, down = V3(0, -1, 0)) {
   const { d } = def.dims;
   const g = new THREE.Group();
   const web = fabric(ck, 'printweb');
   const tack = fabric(ck, 'tack');
   const pipe = fabric(ck, 'piping');
-  const body = new SoftBody(W, H, d, { r: 2.4, crown: [0.8, 0.7, 1], wrinkle: 0.25, seed: 5, center: [0, -H / 2, d / 2] });
+  const body = askareBag(W, H, d);
   g.add(body.mesh(fabric(ck, 'body'), 0.8));
   g.add(piping(body, W, H, d - 0.9, pipe));
   g.add(piping(body, W, H, 0.9, pipe, 0.12));
@@ -296,10 +302,24 @@ function askareBody(W, H, def, ck, down = V3(0, -1, 0)) {
     g.add(sewn((t) => front(x, lerp(-0.8, -H + 0.8, t)), PALS.webbing, 0, wave, web, 48));
     for (const k of [1, 2, 3]) g.add(sewn((t) => front(x, lerp(-0.8, -H + 0.8, k / 4) + (t - 0.5) * 0.2), PALS.webbing * 0.94, 0.05, 0.2, tack, 1));
   }
-  for (const y of [-5.3, -12.6]) g.add(sewn((t) => front(lerp(-W / 2 + 1, W / 2 - 1, t), y), PALS.webbing, 0.2, 0.42, web, 60));
-  g.add(loopPanel(front, 0, -9.2, 15, 10, ck, 0.32));
+  for (const y of ASKARE_FRONT) {
+    g.add(sewn((t) => front(lerp(-W / 2 + 1, W / 2 - 1, t), -y), PALS.webbing, 0.2, 0.42, web, 60));
+    // Sewn down once beyond the loop field, which leaves two channels.
+    for (const x of [-12.8, 12.8]) g.add(sewn((t) => front(x + (t - 0.5) * 0.2, -y), PALS.webbing * 0.94, 0.2, 0.45, tack, 1));
+  }
+  // A seam down the middle, and the loop field with it, sewn down all around.
+  const flat = drape(front, 0, -9.2, 15, 10);
+  const over = (x, y) => { const e = flat(x, y); e.p.addScaledVector(e.n, 0.32); return e; };
+  const thread = fabric(ck, 'groove', ASKARE_LOOP);
+  g.add(sewn((t) => front(0, lerp(-0.6, -H + 0.6, t)), 0.16, 0, 0.07, pipe, 40));
+  g.add(slab(over, 0, -9.2, 15, 10, -0.9, LOOP, fabric(ck, 'loop', ASKARE_LOOP)));
+  const seam = (x0, y0, x1, y1) => stitches(g, (t) => over(lerp(x0, x1, t), -9.2 + lerp(y0, y1, t)), Math.hypot(x1 - x0, y1 - y0), LOOP - 0.03, thread);
+  for (const s of [-1, 1]) { seam(-7.2, 4.7 * s, 7.2, 4.7 * s); seam(7.2 * s, -4.7, 7.2 * s, 4.7); }
+  seam(0, 4.7, 0, -4.7);
+  // Small woven tab hanging out from under it, without the name.
+  g.add(slab(front, 4.6, -14.7, 4.4, 1.5, 0, 0.45, plain('#1b1b1c', 0.9)));
   for (let k = 0; k < 2; k++) for (const sx of [-1, 1])
-    palsRow(g, (u) => body.eval(V3((sx * W) / 2, -9.9 - k * 4.9, d / 2 + (u - PALS.colPitch) * 0.9)), 2, web, tack, -0.1);
+    palsRow(g, (u) => body.eval(V3((sx * W) / 2, -ASKARE_SIDES[k], d / 2 + (u - PALS.colPitch) * 0.9)), 2, web, tack, -0.1);
   return g;
 }
 

@@ -12,7 +12,7 @@ This is an unofficial fan project. It is not made by, affiliated with or endorse
 
 - Packs: Jääkäri S, M, L and XL, Kantamus 40L and 60L, Kahakka 15L and 25L, Niukka 20L, Hatka 12L. The Hatka also clips onto the bigger ones.
 - Duffel bags: Keikka 30L, 50L and 80L. Tap the lid or the zipped pouch to open it. Trinket pouches and elastic organizers stick to the loop inside.
-- Hip and chest packs: Kukkaro, Suur-Kukkaro and Rintamus, with webbing for small pouches. They also go on other gear: the Kukkaros on a belt, and the Suur-Kukkaro and Rintamus between a pack's compression straps.
+- Hip and chest packs: Kukkaro, Suur-Kukkaro, Askare and Rintamus, with webbing for small pouches. They also go on other gear: the Kukkaros and the Askare on a belt, and the Suur-Kukkaro, Askare and Rintamus between a pack's compression straps.
 - Belts: Utility belt and Combat belt, with an optional pad and harness. Set the waist, measured over your clothes.
 - Plate carrier: Varjelus, with a PALS placard, a 3x2 magazine placard or neither, side armour bags, a groin flap and comfort pads. The waist sets how far the cummerbund wraps.
 - Click or tap a pouch on the shelf to add it to the best open spot, or drag it onto the pack.

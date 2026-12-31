@@ -223,7 +223,18 @@ def small_packs(t):
         t.shot(page, pack + '-under')
         t.ok(f'{pack}: what does not go on it is not offered', page.locator('.card:not([hidden])').count() == 2)
 
+    # An Askare has two channels on both sides of its loop field, and on its own two sides.
+    choose(page, 'askare_7')
+    for k in range(5):
+        page.click('.card[data-type=zipped_gp_2x2]')
+    faces = [p['face'] for p in pouches(page)]
+    t.ok('askare_7: a small pouch goes on every side of it, and no more', sorted(faces) == ['left', 'pals_left', 'pals_right', 'right'], faces)
+    t.none('askare_7: and they are nothing to warn about', page.locator('#problems li').all_inner_texts())
+    skip(page, 1000)
+    t.shot(page, 'askare_7')
+
     # A chest pack's two channels are side by side on its front.
+    choose(page, 'rintamus')
     while pouches(page):
         page.locator('#pouch-list .item button').first.click()
         page.keyboard.press('Delete')
@@ -245,3 +256,8 @@ def link(t):
     t.ok('and is no change to the link', '#v1/' in page.url and saved(page)['kits'] == [] and saved(page)['loadouts']['keikka_50']['pouches'] != lo['pouches'], page.url)
     page = visit(t, '#v1/keikka-80.green.none.true.true/trinket-10x15.orange.lid-in.3.3.t/trinket-10x15.orange.lid-in.3.3.t')
     t.none('two in one place are moved apart', page.evaluate(OVER))
+    # The corner of a Hatka is counted twice where it meets the front: a link can't put two things there.
+    page = visit(t, '#v2/hatka-12.black.under.none/mag-ot-pistol.black.front.5.3/mag-ot-pistol.black.corner-right.0.4')
+    lo = shown(page)[1]
+    t.ok('nor on webbing that goes by two names', len(lo['pouches']) == 2 and (lo['pouches'][1]['face'], lo['pouches'][1]['col'], lo['pouches'][1]['row']) != ('corner_right', 0, 4), lo)
+    t.none('which gives no error', [s for s in page.locator('#problems li').all_inner_texts() if 'same webbing' in s])

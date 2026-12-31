@@ -21,6 +21,13 @@ export function faceFrame(pk, face) {
   const { w, h, d } = pk.dims;
   const up = V(0, 1, 0);
   if (face === 'front') return makeFrame(V(1, 0, 0), up, V(0, 0, 1), d / 2, w, 0, h);
+  const corner = pk.faces[face]?.corner;
+  if (corner) {
+    // Across a rounded corner, its plane touching the cloth in the middle.
+    const a = (corner.side * corner.turn * Math.PI) / 180;
+    const [n, u, at] = [V(Math.sin(a), 0, Math.cos(a)), V(Math.cos(a), 0, -Math.sin(a)), V(corner.at[0], 0, corner.at[1])];
+    return { ...makeFrame(u, up, n, at.dot(n), 10, 0, h), mid: at.dot(u) };
+  }
   if (face === 'right') return makeFrame(V(0, 0, -1), up, V(1, 0, 0), w / 2, d, 0, h);
   if (face === 'left') return makeFrame(V(0, 0, 1), up, V(-1, 0, 0), w / 2, d, 0, h);
   if (face === 'bottom') return makeFrame(V(1, 0, 0), V(0, 0, 1), V(0, -1, 0), 0, w, -d / 2, d / 2);
@@ -31,7 +38,8 @@ export function facePoint(fr, u, y, h) {
   return fr.n.clone().multiplyScalar(fr.off + h).addScaledVector(fr.u, u).addScaledVector(fr.v, y);
 }
 
-export const gridU0 = (g) => g.u0 ?? (-g.columns * PALS.colPitch) / 2;
+export const gridU0 = (g) => g.u0 ?? cornerMid(g.corner) - (g.columns * PALS.colPitch) / 2;
+const cornerMid = (c) => (c ? c.at[0] * Math.cos((c.turn * Math.PI) / 180) - c.side * c.at[1] * Math.sin((c.turn * Math.PI) / 180) : 0);
 // Rows are evenly spaced unless the face lists their heights in `tops`.
 export const rowTop = (g, r) => g.tops?.[r] ?? g.topY - r * PALS.rowPitch;
 export const nearestRow = (g, y) => (g.tops ? g.tops.reduce((a, t, r) => (Math.abs(t - y) < Math.abs(g.tops[a] - y) && !g.gap?.includes(r) ? r : a), 0) : Math.round((g.topY - y) / PALS.rowPitch));
@@ -104,6 +112,7 @@ export function takes(g, def) {
   if (g.pocket) return pocketSpots(g, def).length > 0;
   if (g.turned && (def.style === 'side' || def.style === 'hip')) return false;
   if (g.narrow && def.footprint[0] > g.columns) return false;
+  if (g.corner && def.style === 'side') return false;
   if (!g.columns || (g.tops && !g.gap && def.style === 'side')) return false;
   return !g.hip || (def.style !== 'side' && def.style !== 'hip' && def.footprint[0] <= g.columns);
 }
@@ -198,8 +207,7 @@ export function turnedSpot(pk, p, others) {
 const overlaps = (a, b, much) => Math.min(a.u1, b.u1) - Math.max(a.u0, b.u0) > much && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > much;
 // Whether two pouches need the same webbing, or the same loop.
 export function crowded(pk, a, b) {
-  if (a.face !== b.face) return false;
-  if (pk.faces[a.face].loop) return overlaps(pouchRect(pk, a), pouchRect(pk, b), 0.05);
+  if (pk.faces[a.face].loop) return a.face === b.face && overlaps(pouchRect(pk, a), pouchRect(pk, b), 0.05);
   const taken = new Set(cells(pk, a));
   return cells(pk, b).some((k) => taken.has(k));
 }
@@ -413,7 +421,9 @@ const smalls = new Map();
 // Its size when it is packed. It stands a little taller than it measures flat. The listed depth is that of its sides, from
 // the seam around its back to the one around its front, and the front bellies out beyond that. `back` and `front` are
 // those seams and `deep` its fullest point, all from the plane it rests on.
-export function filled({ dims: { w, h, d } }) {
+export function filled({ dims: { w, h, d }, sewn }) {
+  // An Askare is a plain box of its listed size.
+  if (sewn) return { wide: w, tall: h, back: 0, front: d, deep: d };
   const back = 0.3;
   return { wide: w + 0.6, tall: 1.08 * h, back, front: back + d, deep: back + d + 0.07 * w };
 }
@@ -421,7 +431,7 @@ function fitSmall(pk, lo) {
   const hip = pk.kind === 'hip';
   const key = `${pk.name}|${hip ? lo.waist : ''}`;
   if (smalls.has(key)) return smalls.get(key);
-  const { w, d } = pk.dims;
+  const { w, h, d } = pk.dims;
   const { a, b } = oval(hip ? lo.waist : CHEST);
   const full = filled(pk);
   // A chest pack has thick padding behind it.
@@ -446,6 +456,10 @@ function fitSmall(pk, lo) {
   const front = makeFrame(V(1, 0, 0), up, V(0, 0, 1), back + full.deep, w, 0, full.tall);
   // Each channel of a chest pack has its half of the front.
   const half = (u) => ({ ...front, mid: u, width: 2 * pk.channelU });
+  // Two rows of two on an Askare, listed by their middles.
+  const patch = (rows, u) => ({ columns: 2, rows: 2, topY: rows[0] + PALS.webbing / 2, tops: rows.map((y) => y + PALS.webbing / 2), u0: u - PALS.colPitch, blocked: [], sparse: true, narrow: true });
+  const { sewn } = pk;
+  const deep = back + d / 2;
   const out = {
     ...pk,
     key,
@@ -457,11 +471,17 @@ function fitSmall(pk, lo) {
     frames: {
       front,
       ...(hip ? {} : { pals_left: half(-pk.channelU), pals_right: half(pk.channelU) }),
+      ...(sewn && {
+        pals_left: { ...half(-pk.channelU), width: 10.4 }, pals_right: { ...half(pk.channelU), width: 10.4 },
+        left: { ...makeFrame(V(0, 0, 1), up, V(-1, 0, 0), w / 2, d, 0, h), mid: deep }, right: { ...makeFrame(V(0, 0, -1), up, V(1, 0, 0), w / 2, d, 0, h), mid: -deep },
+      }),
       // Its webbing runs front to back, so pouches lie on their side: a row is one of its bands, from the
       // wearer's right, and a column is a step toward the front.
       bottom: { ...makeFrame(V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0), 0, d, -w / 2, w / 2), mid },
     },
-    faces: {
+    faces: sewn ? {
+      pals_right: patch(sewn.front, pk.channelU), pals_left: patch(sewn.front, -pk.channelU), right: patch(sewn.sides, -deep), left: patch(sewn.sides, deep),
+    } : {
       ...(hip ? { hip_right: wing(1), hip_left: wing(-1) } : { pals_right: pair(pk.channelU), pals_left: pair(-pk.channelU) }),
       bottom: { columns: 1, rows: pk.bands, topY: ((pk.bands - 1) * PALS.rowPitch + PALS.webbing) / 2, u0: mid - PALS.colPitch / 2, blocked: [], turned: true, narrow: true },
     },
@@ -596,6 +616,13 @@ export function heldRows(g, def, row, col = 0) {
   return held;
 }
 
+// What a spot is called. A corner's lower rows are webbing of the faces beside it, and go by their names.
+export function cellKey(g, face, c, r) {
+  if (!g.shares || r === 0) return `${face}:${c},${r}`;
+  const [other, column] = g.shares[c];
+  return `${other}:${column},${r - 1}`;
+}
+
 export function cells(pk, p) {
   const g = pk.faces[p.face];
   const def = POUCHES[p.type];
@@ -604,7 +631,7 @@ export function cells(pk, p) {
   const [r0, r1] = usedRows(g, def, p.row);
   const out = [];
   for (let c = p.col; c < Math.min(p.col + def.footprint[0], g.columns); c++)
-    for (let r = r0; r < r1; r++) if (hasCell(g, c, r)) out.push(`${p.face}:${c},${r}`);
+    for (let r = r0; r < r1; r++) if (hasCell(g, c, r)) out.push(cellKey(g, p.face, c, r));
   return out;
 }
 
@@ -641,9 +668,11 @@ function openAnchors(pk, type, face, others) {
         continue;
       }
       const blocked = g.blocked.some((c) => c >= col && c < col + fw);
+      // Around a corner things push into each other from one face to the next.
+      const hits = others.some((o) => o.face !== face && (g.corner || pk.faces[o.face].corner) && clash(pk, { type, face, col, row }, o) > SNUG);
       // Side pouches sit toward the front edge of a side panel, clear of your arms.
       const fromFront = face === 'left' ? g.columns - fw - col : col;
-      out.push({ face, col, row, cost: (blocked ? 40 : 0) + Math.abs(row) * 4 + (g.sparse ? 4 * (Math.min(2, fh) - Math.min(2, held)) : fh - held) * 4 + fromFront });
+      out.push({ face, col, row, cost: (hits ? 60 : 0) + (blocked ? 40 : 0) + Math.abs(row) * 4 + (g.sparse ? 4 * (Math.min(2, fh) - Math.min(2, held)) : fh - held) * 4 + fromFront });
     }
   }
   return out;
@@ -673,7 +702,7 @@ function openPlace(pk, type, face, others) {
   return null;
 }
 
-const FACE_ORDER = { loop: ['lid_in', 'door', 'front', 'right'], small: ['hip_right', 'hip_left', 'pals_right', 'pals_left', 'bottom'], side: ['left', 'right', 'front'], other: ['front', 'left', 'right', 'hip_left', 'hip_right', 'lid', 'bottom'], carrier: ['placard', 'hip_left', 'hip_right', 'back', 'front', 'flap'] };
+const FACE_ORDER = { loop: ['lid_in', 'door', 'front', 'right'], small: ['hip_right', 'hip_left', 'pals_right', 'pals_left', 'right', 'left', 'bottom'], side: ['left', 'right', 'front'], other: ['front', 'left', 'right', 'corner_left', 'corner_right', 'hip_left', 'hip_right', 'lid', 'bottom'], carrier: ['placard', 'hip_left', 'hip_right', 'back', 'front', 'flap'] };
 
 // Best open spot for a new pouch over all faces (or just one), or null when nothing is free.
 export function bestSpot(pk, type, others, onlyFace = null) {
@@ -728,7 +757,7 @@ export function mirrorSpot(pk, p, all) {
     const spot = least(freePlaces(pk, p, p.turn, all).filter((q) => q.row === p.row && Math.abs(q.col - col) < 2), (q) => Math.abs(q.col - col));
     return spot && { face: p.face, col: spot.col, row: spot.row, ...(p.turn ? { turn: true } : {}) };
   }
-  const face = { left: 'right', right: 'left', hip_left: 'hip_right', hip_right: 'hip_left', pals_left: 'pals_right', pals_right: 'pals_left' }[p.face] ?? p.face;
+  const face = { left: 'right', right: 'left', hip_left: 'hip_right', hip_right: 'hip_left', pals_left: 'pals_right', pals_right: 'pals_left', corner_left: 'corner_right', corner_right: 'corner_left' }[p.face] ?? p.face;
   const g = pk.faces[face];
   if (g.pocket) return { face, ...clampAnchor(g, def, p.col, 0) };
   if (g.turned) return { face, ...clampAnchor(g, def, p.col, g.rows - def.footprint[1] - p.row) };
