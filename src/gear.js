@@ -531,7 +531,7 @@ Object.assign(PACKS, {
 // on either side of its loop is. `wing` is how far a wing goes beyond the edge of the pack, and `wingBox` whether
 // the belt is sewn to it with a crossed box. `topLoops` is how far from the middle the loops at the top of the back are,
 // and `zipEnd` how high up its sides the zip ends. The Askare is made another way: `sewn` says how. Its webbing is two
-// channels on either side of its loop field, `channelU` from the middle, in two rows with room for another between them,
+// channels on either side of its loop field, `channelU` from the middle, in two rows further apart than those of a pouch,
 // and 2 x 2 on both sides, all listed by their middles. Its wings are bare, and its belt is wider.
 const SMALL = { straps: [], lid: { type: 'none' } };
 Object.assign(PACKS, {

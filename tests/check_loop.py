@@ -229,6 +229,7 @@ def small_packs(t):
         page.click('.card[data-type=zipped_gp_2x2]')
     faces = [p['face'] for p in pouches(page)]
     t.ok('askare_7: a small pouch goes on every side of it, and no more', sorted(faces) == ['left', 'pals_left', 'pals_right', 'right'], faces)
+    t.ok('askare_7: those on its front hang from one row, whose straps they fill', page.evaluate("async () => { const [L, s] = await Promise.all([import('./src/layout.js'), import('./src/store.js')]); return s.loadout().pouches.filter((p) => p.face.startsWith('pals')).every((p) => L.cells(s.pack(), p).length === 2); }"))
     t.none('askare_7: and they are nothing to warn about', page.locator('#problems li').all_inner_texts())
     skip(page, 1000)
     t.shot(page, 'askare_7')

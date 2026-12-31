@@ -49,7 +49,8 @@ export function analyze(pk, lo) {
     if (fw > it.g.columns) add('err', `${label(it)} needs ${fw} columns. This panel has ${it.g.columns}.`, it);
     const used = heldRows(it.g, it.def, it.p.row);
     if (it.g.sparse) {
-      if (fh > 1 && used < 2) add('warn', `${label(it)} holds on one row only, so its bottom can swing.`, it);
+      // Savotta names pouches of up to two rows for the front of an Askare, where they hang from one.
+      if (fh > (it.g.single ? 2 : 1) && used < 2) add('warn', `${label(it)} holds on one row only, so its bottom can swing.`, it);
       continue;
     }
     const min = it.def.minRows;

@@ -456,8 +456,8 @@ function fitSmall(pk, lo) {
   const front = makeFrame(V(1, 0, 0), up, V(0, 0, 1), back + full.deep, w, 0, full.tall);
   // Each channel of a chest pack has its half of the front.
   const half = (u) => ({ ...front, mid: u, width: 2 * pk.channelU });
-  // Two rows of two on an Askare, listed by their middles.
-  const patch = (rows, u) => ({ columns: 2, rows: 2, topY: rows[0] + PALS.webbing / 2, tops: rows.map((y) => y + PALS.webbing / 2), u0: u - PALS.colPitch, blocked: [], sparse: true, narrow: true });
+  // Two rows of two on an Askare, listed by their middles. On the front a pouch only reaches one of them.
+  const patch = (rows, u, single = false) => ({ single, columns: 2, rows: 2, topY: rows[0] + PALS.webbing / 2, tops: rows.map((y) => y + PALS.webbing / 2), u0: u - PALS.colPitch, blocked: [], sparse: true, narrow: true });
   const { sewn } = pk;
   const deep = back + d / 2;
   const out = {
@@ -480,7 +480,7 @@ function fitSmall(pk, lo) {
       bottom: { ...makeFrame(V(0, 0, 1), V(-1, 0, 0), V(0, -1, 0), 0, d, -w / 2, w / 2), mid },
     },
     faces: sewn ? {
-      pals_right: patch(sewn.front, pk.channelU), pals_left: patch(sewn.front, -pk.channelU), right: patch(sewn.sides, -deep), left: patch(sewn.sides, deep),
+      pals_right: patch(sewn.front, pk.channelU, true), pals_left: patch(sewn.front, -pk.channelU, true), right: patch(sewn.sides, -deep), left: patch(sewn.sides, deep),
     } : {
       ...(hip ? { hip_right: wing(1), hip_left: wing(-1) } : { pals_right: pair(pk.channelU), pals_left: pair(-pk.channelU) }),
       bottom: { columns: 1, rows: pk.bands, topY: ((pk.bands - 1) * PALS.rowPitch + PALS.webbing) / 2, u0: mid - PALS.colPitch / 2, blocked: [], turned: true, narrow: true },
@@ -591,13 +591,15 @@ export function clampAnchor(g, def, col, row, turn = false) {
   const last = g.sparse ? g.rows - 1 : Math.max(0, spare);
   return {
     col: Math.min(Math.max(0, g.columns - fw), Math.max(0, col)),
-    row: Math.min(last, Math.max(g.hip ? 0 : Math.min(0, spare), row)),
+    row: Math.min(last, Math.max(g.hip || g.single ? 0 : Math.min(0, spare), row)),
   };
 }
 
-// Host rows a pouch actually weaves into, as [first, end).
+// Host rows a pouch actually weaves into, as [first, end). On a `single` grid they are too far apart for it to reach a
+// second one.
 export function usedRows(g, def, row) {
   if (g.belt) return [0, 1];
+  if (g.single) return [row, row + 1];
   return [Math.max(0, row), Math.min(row + def.footprint[1], g.rows)];
 }
 
