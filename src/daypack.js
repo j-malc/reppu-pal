@@ -93,7 +93,12 @@ export function stuffPocket(pk, p, ck, g) {
   // Inside of the mouth, and its coated edge.
   const dark = plain('#1b1a17', 1);
   dark.side = THREE.DoubleSide;
-  g.add(sheet((a, b) => { const e = lip(a, 0.1 + 7 * b); e.p.addScaledVector(e.n, -0.12); return e; }, 96, 6, 0, dark));
+  // Toward the pack it lies in front of the empty pocket drawn there.
+  const inner = (t, down) => { const e = lip(t, down); e.p.addScaledVector(e.n, -0.12); e.p.z = Math.max(e.p.z, 1); return e; };
+  const deepest = 12;
+  g.add(sheet((a, b) => inner(a, 0.1 + deepest * b), 96, 8, 0, dark));
+  // Closed off there, below anything the gap around the pouch lets you see. The rest of it is inside the pouch.
+  g.add(sheet((a, b) => { const { p } = inner(a, deepest); return { p: V3(p.x * b, p.y, lerp(mid.z, p.z, b)), n: V3(0, 1, 0) }; }, 96, 3, 0, dark));
   g.add(sewn((t) => lip(t, 0.75), 1, -0.1, 0.12, plain('#2b2a26', 0.55), 110));
   // The webbing down its middle, over the straps.
   const ys = [...new Set(pk.straps.filter((s) => s.type === 'compression').map((s) => s.y - top))];
