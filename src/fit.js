@@ -2,7 +2,7 @@
 // are the pouches a finding is about. Levels: 'err' cannot work, 'warn' works badly. Anything you can
 // see on the model, like a pouch past an edge or a strap across it, is left out on purpose.
 import { POUCHES } from './gear.js';
-import { SNUG, clash, packClash, clipsOn, crowded, strapHeights, faceName, heldRows, isBelt, isCarrier, waistPlace, lidBottom, loadoutBox, pouchBox, pouchRect, sticks } from './layout.js';
+import { SNUG, clash, packClash, clipsOn, crowded, strapHeights, faceName, heldRows, isBelt, isCarrier, waistPlace, lidBottom, loadoutBox, outsidePocket, pouchBox, pouchRect, sticks } from './layout.js';
 
 const cm = (n) => `${n.toFixed(1)} cm`;
 
@@ -33,6 +33,7 @@ export function analyze(pk, lo) {
       continue;
     }
     const [fw, fh] = it.def.footprint;
+    if (it.g.pocket && it.p.col && it.def.style !== 'side') add('warn', `${label(it)} has no loops for the side straps to go through, so it can slide down.`, it);
     if (it.g.belt || it.g.pocket) continue;
     if (it.g.short) {
       // One row short is how taller pouches hang on a cummerbund.
@@ -149,7 +150,7 @@ export function totals(pk, lo, limit) {
   const pouchVolume = defs.reduce((s, d) => s + (d.volume ?? 0), 0);
   // The top of a pack's range counts its side pockets. One with a pouch in it holds only that.
   const pockets = Object.keys(pk.faces).filter((f) => pk.faces[f].pocket);
-  const full = lo.pouches.filter((p) => pockets.includes(p.face)).length / (pockets.length || 1);
+  const full = lo.pouches.filter((p) => pockets.includes(p.face) && !outsidePocket(pk, p)).length / (pockets.length || 1);
   const sorted = [dims.w, dims.h, dims.d].sort((a, b) => b - a);
   const lim = [...limit].sort((a, b) => b - a);
   return {

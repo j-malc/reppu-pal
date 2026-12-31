@@ -2,7 +2,7 @@
 // how a mistake in the geometry usually shows: the part vanishes, or the whole view does.
 import { Vector3 } from 'three';
 import { BELT_PADS, colorsOf, DEFAULT_LOADOUTS, HARNESSES, PACKS, PLACARDS, POUCHES } from '../src/gear.js';
-import { canLie, clampAnchor, clipsOn, loadoutBox, setUp, sticks, suits, takes } from '../src/layout.js';
+import { canLie, clampAnchor, clipsOn, loadoutBox, pocketSpots, setUp, sticks, suits, takes } from '../src/layout.js';
 import { buildMounted, buildPack, buildPouch, buildStraps } from '../src/models.js';
 
 export const packIds = Object.keys(PACKS).filter((id) => !PACKS[id].kind);
@@ -54,9 +54,10 @@ export function pack(id) {
     if (!suits(pk, def)) continue;
     for (const face of clipsOn(def) ? ['front'] : Object.keys(pk.faces)) {
       if (!takes(pk.faces[face], def)) continue;
-      const pouches = [{ id: 1, type, color: 'black', face, ...clampAnchor(pk.faces[face], def, 1, 0) }];
-      if (pk.faces.right && face !== 'right') pouches.push({ id: 2, type: 'side_pouch_4l', color: 'black', face: 'right', col: 0, row: 0 });
-      for (const lidRouting of ['under', 'over']) {
+      // In a side pocket and outside it.
+      for (const at of pk.faces[face].pocket ? pocketSpots(pk.faces[face], def) : [1]) for (const lidRouting of ['under', 'over']) {
+        const pouches = [{ id: 1, type, color: 'black', face, ...clampAnchor(pk.faces[face], def, at, 0) }];
+        if (pk.faces.right && face !== 'right') pouches.push({ id: 2, type: 'side_pouch_4l', color: 'black', face: 'right', ...clampAnchor(pk.faces.right, POUCHES.side_pouch_4l, 0, 0) });
         const lo = { packColor: 'black', patch: null, lidRouting, pouches };
         look(`${id} with ${type} on ${face}, straps ${lidRouting}`, buildStraps(pk, lo), true);
         look(`${type} on ${id} ${face}, straps ${lidRouting}`, buildMounted(pk, pouches[0], lo));

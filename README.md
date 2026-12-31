@@ -19,7 +19,7 @@ This is an unofficial fan project. It is not made by, affiliated with or endorse
 - Among the pouches are the two horizontal ones that Savotta no longer makes.
 - Zoom with a pinch, on a phone or a trackpad, or with the wheel.
 - Drag a pouch along its webbing or around to another side, or off the pack to remove it. On a phone, tap it first; swiping anywhere else turns the pack.
-- Side pouches up to 6L also go in the side pockets of the Kahakka 25L.
+- On a Kahakka, side pouches ride outside the side pockets, with the pack's straps through their webbing. On the 25L, 4L and 6L ones also go inside: pick one and press Inside or Outside. Tall lidded and zipped pouches can be strapped on too.
 - On a duffel, trinket pouches and organizers go anywhere their hook has loop to hold on to, upright or on their side.
 - The Jääkäri L and XL, Kantamus, Kahakka and Niukka packs also take pouches underneath, and the hip belts of the bigger packs take small ones.
 - Loadout lists what is on the pack and warns about problems the picture can't show, and says whether it is within an airline's carry-on size, which you can change. Kits saves loadouts by name, and makes a link that opens the current one on someone else's screen.
@@ -29,6 +29,7 @@ This is an unofficial fan project. It is not made by, affiliated with or endorse
 | Arrow keys | Move the selected pouch |
 | M | Mirror it to the other side |
 | T | Turn hook-backed gear on its side |
+| O | Move a pouch into a Kahakka's side pocket or outside it |
 | Delete | Take it off |
 | Ctrl+Z / Ctrl+Y | Undo / redo |
 | 1 to 7 | 3/4, front, left, right, back, top and underneath view |

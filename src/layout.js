@@ -101,12 +101,20 @@ export function takes(g, def) {
   if (sticks(def)) return !!g.loop && (canLie(g, def, false) || canLie(g, def, true));
   if (g.loop) return false;
   if (clipsOn(def)) return !g.hip && !g.pocket;
-  if (g.pocket) return def.style === 'side' && def.volume <= g.pocket;
+  if (g.pocket) return pocketSpots(g, def).length > 0;
   if (g.turned && (def.style === 'side' || def.style === 'hip')) return false;
   if (g.narrow && def.footprint[0] > g.columns) return false;
   if (!g.columns || (g.tops && !g.gap && def.style === 'side')) return false;
   return !g.hip || (def.style !== 'side' && def.style !== 'hip' && def.footprint[0] <= g.columns);
 }
+
+// Where on a side with a pocket something goes, as columns: 0 in the pocket, 1 outside it under the straps.
+export function pocketSpots(g, def) {
+  const side = def.style === 'side';
+  const out = side ? def.volume <= g.outside : (def.style === 'lidded' || def.style === 'zipped') && def.dims.h >= g.span;
+  return [...(side && def.volume <= g.inside ? [0] : []), ...(out ? [1] : [])];
+}
+export const outsidePocket = (pk, p) => !!pk.faces[p.face].pocket && p.col === 1;
 
 // Middle of the pack's side compression straps, where clip-on gear hangs.
 export function strapHeights(pk) {
@@ -501,7 +509,9 @@ export function pouchPose(pk, p) {
     position: p.turn ? facePoint(fr, r.u0, (r.y0 + r.y1) / 2, LOOP_STANDOFF) : facePoint(fr, r.cu, r.top, LOOP_STANDOFF),
     q: p.turn ? fr.q.clone().multiply(QUARTER) : fr.q, n: fr.n, gap: LOOP_STANDOFF, floor: 0,
   };
-  return { position: facePoint(fr, r.cu, r.top, POUCH_STANDOFF), q: fr.q, n: fr.n, gap: POUCH_STANDOFF, floor: 0 };
+  // Outside a pocket, with that flat behind it.
+  const gap = outsidePocket(pk, p) ? 1.4 : POUCH_STANDOFF;
+  return { position: facePoint(fr, r.cu, r.top, gap), q: fr.q, n: fr.n, gap, floor: 0 };
 }
 
 // Which part of the waist a distance around it falls on, from the wearer's point of view.
@@ -535,7 +545,8 @@ export function pouchRect(pk, p) {
   }
   if (g.pocket) {
     const { w, h, d } = def.dims;
-    return { face: p.face, u0: -w / 2, u1: w / 2, y0: g.floor, y1: g.floor + h, cu: 0, top: g.floor + h, d };
+    const top = p.col ? Math.max(h, g.middle + h / 2) : g.floor + h;
+    return { face: p.face, u0: -w / 2, u1: w / 2, y0: top - h, y1: top, cu: 0, top, d };
   }
   // A footprint wider than the grid (flagged by the fit checks) centers on the grid instead.
   const cu = gridU0(g) + (p.col + Math.min(def.footprint[0], g.columns) / 2) * PALS.colPitch;
@@ -552,7 +563,8 @@ export function clampAnchor(g, def, col, row, turn = false) {
     return near.col === Infinity ? { col: 0, row: 0 } : { col: near.col, row: near.row };
   }
   if (g.belt) return { col: Math.min(Math.max(0, g.columns - def.footprint[0]), Math.max(0, col)), row: 0 };
-  if (clipsOn(def) || g.pocket) return { col: 0, row: 0 };
+  if (clipsOn(def)) return { col: 0, row: 0 };
+  if (g.pocket) { const spots = pocketSpots(g, def); return { col: spots.includes(Math.min(1, Math.max(0, col))) ? Math.min(1, Math.max(0, col)) : spots[0] ?? 0, row: 0 }; }
   const [fw, fh] = def.footprint;
   const spare = g.rows - fh;
   // Where any one row holds a pouch, it can hang from the last.
@@ -588,6 +600,7 @@ export function cells(pk, p) {
   const g = pk.faces[p.face];
   const def = POUCHES[p.type];
   if (clipsOn(def) || sticks(def)) return [];
+  if (g.pocket) return [`${p.face}:0,0`];
   const [r0, r1] = usedRows(g, def, p.row);
   const out = [];
   for (let c = p.col; c < Math.min(p.col + def.footprint[0], g.columns); c++)
@@ -600,7 +613,8 @@ function openAnchors(pk, type, face, others) {
   const g = pk.faces[face];
   const def = POUCHES[type];
   if (!takes(g, def)) return [];
-  if (g.pocket) return others.some((o) => o.face === face) ? [] : [{ face, col: 0, row: 0, cost: 0 }];
+  // The straps are made for side pouches. Other things go anywhere else first.
+  if (g.pocket) return others.some((o) => o.face === face) ? [] : [{ face, ...clampAnchor(g, def, 0, 0), cost: def.style === 'side' ? 0 : 90 }];
   const [fw, fh] = def.footprint;
   // Panels with only a couple of rows take anything one row can hold; the fit checks say how well.
   const need = g.sparse ? 1 : g.short ? Math.min(fh, 2) : Math.min(def.minRows ?? fh, g.hip ? g.rows : Infinity);
@@ -716,6 +730,7 @@ export function mirrorSpot(pk, p, all) {
   }
   const face = { left: 'right', right: 'left', hip_left: 'hip_right', hip_right: 'hip_left', pals_left: 'pals_right', pals_right: 'pals_left' }[p.face] ?? p.face;
   const g = pk.faces[face];
+  if (g.pocket) return { face, ...clampAnchor(g, def, p.col, 0) };
   if (g.turned) return { face, ...clampAnchor(g, def, p.col, g.rows - def.footprint[1] - p.row) };
   return { face, ...clampAnchor(g, def, g.columns - def.footprint[0] - p.col, p.row) };
 }
@@ -731,10 +746,11 @@ export function pouchBox(pk, p) {
     return b;
   }
   const fr = faceFrame(pk, p.face);
+  const { gap } = pouchPose(pk, p);
   const b = new THREE.Box3();
   for (const u of [r.u0, r.u1])
     for (const y of [r.y0, r.y1])
-      for (const h of [POUCH_STANDOFF, POUCH_STANDOFF + r.d]) b.expandByPoint(facePoint(fr, u, y, h));
+      for (const h of [gap, gap + r.d]) b.expandByPoint(facePoint(fr, u, y, h));
   return b;
 }
 

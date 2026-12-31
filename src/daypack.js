@@ -7,7 +7,7 @@ import { fabric, plain, webbingFor } from './materials.js';
 import { SoftBody, V3, bake, box, dRing, ladderlock, lerp, mesh, pad, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
 import { acrossOf, cubicAt, facing, strapLoops } from './packharness.js';
 import { flapSurface, onFace, packBody } from './bodies.js';
-import { buildPouch, stitches, zipPull } from './pouches.js';
+import { buildPouch, pouchBody, stitches, zipPull } from './pouches.js';
 import { buildHipBelt } from './hipbelt.js';
 
 const BACK = V3(0, 0, -1);
@@ -108,6 +108,22 @@ export function stuffPocket(pk, p, ck, g) {
     return 0.13 + 0.05 * Math.abs(Math.sin(y * 0.82)) + 0.5 * Math.max(...ys.map((s) => 1 - smooth((Math.abs(y - s) - 1.3) / 1.1)));
   };
   g.add(sewn((t) => at(0, lerp(y0, y1, t), mid.z + deep), PALS.webbing, (k) => lift(k) - 0.12, lift, webbingFor(pk, ck, 'side'), 90));
+}
+
+// A side pouch held outside the pocket: the pack's straps go through the webbing down its outer face, which keeps it from
+// sliding down.
+export function holdStraps(pk, p, g) {
+  const def = POUCHES[p.type];
+  if (def.style !== 'side') return;
+  const { w, d } = def.dims;
+  const body = pouchBody(p.type);
+  const { top } = pouchRect(pk, p);
+  const print = fabric(p.color, 'printweb');
+  for (const y of new Set(pk.straps.filter((s) => s.type === 'compression').map((s) => s.y - top))) for (const x of [-(w / 2 - 3.1), w / 2 - 3.1]) {
+    const lift = (k) => 0.2 + 0.58 * smooth((1 - Math.abs(k / 12 - 1)) / 0.42);
+    g.add(sewn((t) => body.eval(V3(x, y + lerp(2.6, -2.6, t), d)), PALS.webbing * 1.01, (k) => lift(k) - 0.13, lift, print, 24));
+    for (const e of [2.6, -2.6]) g.add(sewn((t) => body.eval(V3(x, y + e + (t - 0.5) * 0.2, d)), PALS.webbing * 0.94, 0.05, 0.24, fabric(p.color, 'tack'), 1));
+  }
 }
 
 function kahakka(pk, ck, g) {

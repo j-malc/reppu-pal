@@ -1,6 +1,6 @@
 // Wires state, the 3D stage and the panels together. Every edit goes through `actions`.
 import { DEFAULT_LOADOUTS, HARNESSES, POUCHES } from './gear.js';
-import { bestSpot, clampAnchor, clipsOn, crowded, isBelt, isCarrier, isDuffel, mirrorSpot, stepAnchor, sticks, takes, turnedSpot } from './layout.js';
+import { bestSpot, clampAnchor, clipsOn, crowded, isBelt, isCarrier, isDuffel, mirrorSpot, pocketSpots, stepAnchor, sticks, takes, turnedSpot } from './layout.js';
 import { keepOwn, loadout, newColor, newId, openKit, openLink, pack, record, redo, sanitize, save, saveKit, store, undo, viewingLink } from './store.js';
 import { fromHash, toHash } from './share.js';
 import { createStage } from './stage.js';
@@ -163,7 +163,7 @@ const actions = {
     let spot = mirrorSpot(pk, p, all);
     if (sticks(POUCHES[p.type])) {
       if (!spot) return;
-    } else if (all.some((o) => o.face === spot.face && o.col === spot.col && o.row === spot.row)) spot = bestSpot(pk, p.type, all);
+    } else if (all.some((o) => o.face === spot.face && (pk.faces[o.face].pocket || (o.col === spot.col && o.row === spot.row)))) spot = bestSpot(pk, p.type, all);
     if (!spot) { toast('No room'); return; }
     const copy = { ...p, ...spot, id: newId(), note: '' };
     all.push(copy);
@@ -184,6 +184,14 @@ const actions = {
     Object.assign(p, spot);
     if (!p.turn) delete p.turn;
     turned = { from, to: at() };
+    commit();
+  },
+  // Moves something on a pack's side into the pocket there, or out of it.
+  pocket() {
+    const p = find(selectedId);
+    const g = p && pack().faces[p.face];
+    if (!g?.pocket || pocketSpots(g, POUCHES[p.type]).length < 2) return;
+    p.col = 1 - p.col;
     commit();
   },
   remove() { const p = find(selectedId); if (p) removePouch(p); },
@@ -356,6 +364,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return run(() => select(null));
   if (key === 'm') return run(actions.mirror);
   if (key === 't') return run(actions.turn);
+  if (key === 'o') return run(actions.pocket);
   const view = { 1: 'three', 2: 'front', 3: 'left', 4: 'right', 5: 'back', 6: 'top', 7: pack().faces.bottom && 'under' }[key];
   if (view) run(() => actions.view(view));
 });

@@ -623,7 +623,8 @@ export function createStage(viewport, hooks) {
     }
     const col = Math.round((hit.u - d.du - gridU0(g)) / PALS.colPitch - def.footprint[0] / 2);
     const row = nearestRow(g, hit.y - d.dy - def.palsTop - (hit.base ?? 0));
-    const a = clampAnchor(g, def, col, row);
+    // In or outside a pocket, as it was picked up.
+    const a = clampAnchor(g, def, g.pocket ? (pk.faces[d.from.face]?.pocket ? d.from.col : 0) : col, row);
     if (a.col !== d.p.col || a.row !== d.p.row || d.p.face !== d.face) {
       Object.assign(d.p, a);
       d.face = d.p.face;

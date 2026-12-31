@@ -274,9 +274,12 @@ const twoRows = (top, low, rows) => ({
   gap: Array.from({ length: rows - 2 }, (_, k) => k + 1),
   tops: [top, ...Array.from({ length: rows - 2 }, (_, k) => top - ((k + 1) * (top - low)) / (rows - 1)), low],
 });
-// An open-topped side pocket that takes a side pouch of up to so many liters. Nothing is woven into it, so it counts as one
-// cell. `floor` is how far up the pouch stands.
-const slipIn = (liters) => ({ pocket: liters, floor: 1.4, columns: 1, rows: 1, topY: PALS.webbing, blocked: [] });
+// A side with an open-topped pocket, and compression straps across it at these heights. One pouch goes there: in the pocket
+// (column 0), or outside it, held against the side by the straps (column 1). `inside` and `outside` are the biggest side
+// pouches that go there, in liters. `floor` is how far up one in the pocket stands. Outside, anything has to reach
+// both straps, and a little past them.
+const pocketSide = (inside, outside, [high, low]) => ({ pocket: true, inside, outside, floor: 1.4, span: high - low + PALS.webbing + 1, middle: (high + low) / 2, columns: 1, rows: 1, topY: PALS.webbing, blocked: [] });
+const POCKET_SIDES = { left: 'Left side', right: 'Right side' };
 // Compression straps closed with steel G-hooks at the front corners.
 const hooked = (ys, more) => ys.flatMap((y) => ['left', 'right'].map((side) => ({ type: 'compression', side, y, ...more(side === 'left' ? -1 : 1) })));
 
@@ -295,7 +298,9 @@ Object.assign(PACKS, {
     loopField: { w: 15, h: 10, y: 35.7, crossed: true, tag: true },
     harness: { type: 'day', plainBack: true },
     sidePockets: { h: 30.4 },
-    faces: { front: twoRows(28.8, 11.6, 4), bottom: underneath(-0.7) },
+    // Nobody has said that a side pouch goes inside these.
+    faces: { front: twoRows(28.8, 11.6, 4), left: pocketSide(0, 6, [27.5, 10.3]), right: pocketSide(0, 6, [27.5, 10.3]), bottom: underneath(-0.7) },
+    faceNames: POCKET_SIDES,
     straps: hooked([27.5, 10.3], (s) => ({ buckleU: s * 11.4 })),
     est: [
       'Top fold, side pouch and strap positions are scaled from product photos',
@@ -317,8 +322,8 @@ Object.assign(PACKS, {
     loopField: { w: 15, h: 10, y: 46.6, crossed: true, tag: true },
     harness: { type: 'day', plainBack: true, webBelt: true },
     sidePockets: { h: 33 },
-    faces: { front: twoRows(31.3, 10.5, 5), left: slipIn(6), right: slipIn(6), bottom: underneath(-2.6) },
-    faceNames: { left: 'Left side pocket', right: 'Right side pocket' },
+    faces: { front: twoRows(31.3, 10.5, 5), left: pocketSide(6, 8, [30, 9.2]), right: pocketSide(6, 8, [30, 9.2]), bottom: underneath(-2.6) },
+    faceNames: POCKET_SIDES,
     straps: [
       { type: 'lid', face: 'front', u: -6.6, buckleY: 35.7, tail: 15, underRows: true },
       { type: 'lid', face: 'front', u: 6.6, buckleY: 35.7, tail: 15, underRows: true },

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { PALS, POUCHES } from './gear.js';
 import { fabric, plain, webbingFor } from './materials.js';
 import { V3, bake, gHook, lerp, ribbon, srBuckle } from './shapes.js';
-import { POUCH_STANDOFF, clipsOn, faceFrame, facePoint, lidBottom, pouchRect, rowTop, strapHeights } from './layout.js';
+import { POUCH_STANDOFF, clipsOn, faceFrame, facePoint, lidBottom, outsidePocket, pouchPose, pouchRect, rowTop, strapHeights } from './layout.js';
 import { sidePocket, stuffed } from './daypack.js';
 import { UP } from './webbing.js';
 import { lidFront, onFace, packBody } from './bodies.js';
@@ -91,7 +91,7 @@ function pouchSection(pk, lo, p, axis, value) {
 function inPlace(pk, lo, p, points) {
   const r = pouchRect(pk, p);
   const fr = faceFrame(pk, p.face);
-  const origin = facePoint(fr, r.cu, r.top, POUCH_STANDOFF);
+  const origin = facePoint(fr, r.cu, r.top, pouchPose(pk, p).gap);
   const { bend } = seatOf(pk, p, lo);
   return points
     .map((q) => { bend(q); return q; })
@@ -436,7 +436,7 @@ function buildCompressionStrap(pk, lo, s) {
   for (const p of lo.pouches) {
     if (p.face !== s.side) continue;
     const r = pouchRect(pk, p);
-    if (pk.faces[p.face].pocket) {
+    if (pk.faces[p.face].pocket && !outsidePocket(pk, p)) {
       const fr = faceFrame(pk, p.face);
       for (const q of stuffed(pk, p).around(s.y)) { const { x, z } = facePoint(fr, q.x, 0, POUCH_STANDOFF + q.z); pts.push({ x, z }); }
       continue;

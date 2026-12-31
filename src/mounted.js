@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { POUCHES } from './gear.js';
 import { recent } from './cache.js';
 import { bake, clamp } from './shapes.js';
-import { clipsOn, isBelt, isCarrier, isDuffel, isSmall } from './layout.js';
+import { clipsOn, isBelt, isCarrier, isDuffel, isSmall, outsidePocket } from './layout.js';
 import { contactShade, press, seat, stick, weave } from './mount.js';
 import { flapSurface, onFace, packBody } from './bodies.js';
 import { carrierSurface } from './carrier.js';
@@ -11,7 +11,7 @@ import { duffelSurface } from './duffel.js';
 import { smallSurface } from './smallpacks.js';
 import { buildPouch } from './pouches.js';
 import { packing } from './hookback.js';
-import { stuffPocket } from './daypack.js';
+import { holdStraps, stuffPocket } from './daypack.js';
 
 // The surface a pouch lies on, at face coordinates (u, y).
 export function hostSurface(pk, face) {
@@ -53,7 +53,10 @@ export function buildMounted(pk, p, lo, from = p) {
     const s = seatOf(pk, p, lo);
     const all = new THREE.Group();
     const pouch = buildPouch(p.type, p.color, true, lie);
-    if (pk.faces[p.face].pocket) {
+    if (outsidePocket(pk, p)) {
+      all.add(pouch);
+      holdStraps(pk, p, all);
+    } else if (pk.faces[p.face].pocket) {
       // Zip pulls and seams are pressed in by the cloth around them.
       const { w, d } = def.dims;
       all.add(press(bake(new THREE.Group().add(pouch)), (q) => { q.x = clamp(q.x, -w / 2, w / 2); q.z = Math.min(q.z, d); }));

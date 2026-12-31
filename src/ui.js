@@ -1,6 +1,6 @@
 // Panels, shelf, toolbar and dialogs. Reads state and calls `actions`; never edits state itself.
 import { BELT_PADS, CARRIER_ADDONS, COLORS, HARNESSES, PACKS, PATCHES, PLACARDS, POUCHES, STYLE_NAMES, WAIST, colorsOf } from './gear.js';
-import { bestSpot, canLie, clipsOn, faceName, isBelt, isCarrier, isDuffel, mirrorSpot, patchCovered, pouchRect, sticks, suits, waistPlace } from './layout.js';
+import { bestSpot, canLie, clipsOn, faceName, isBelt, isCarrier, isDuffel, mirrorSpot, outsidePocket, patchCovered, pocketSpots, pouchRect, sticks, suits, waistPlace } from './layout.js';
 import { analyze, needs, totals } from './fit.js';
 import { patchTexture } from './patches.js';
 import { canRedo, canUndo, loadout, newColor, pack, store } from './store.js';
@@ -115,11 +115,14 @@ export function packingList() {
   if (isCarrier(pk) && lo.placard !== 'none') lines.push(`- ${PLACARDS[lo.placard].name}, ${shade(lo.packColor)}`);
   if (isCarrier(pk)) for (const k of pk.addons) lines.push(`- ${CARRIER_ADDONS[k].name}${k === 'pads' ? '' : `, ${shade(lo.packColor)}`}`);
   for (const p of byFace(pk, lo))
-    lines.push(`- ${POUCHES[p.type].name}, ${shade(p.color)} (${(belt ? waistPlace(pk, pouchRect(pk, p).cu) : faceName(pk, p.face)).toLowerCase()})${p.note ? `: ${p.note}` : ''}`);
+    lines.push(`- ${POUCHES[p.type].name}, ${shade(p.color)} (${(belt ? waistPlace(pk, pouchRect(pk, p).cu) : [faceName(pk, p.face), pocketed(pk, p)].filter(Boolean).join(', ')).toLowerCase()})${p.note ? `: ${p.note}` : ''}`);
   for (const text of needs(pk, lo)) lines.push(`- ${text}`);
   lines.push('', `Volume: ${range(t.volume)} L`, `Empty weight: ${kg(t.weight)}`, belt || isCarrier(pk) ? `Waist: ${lo.waist} cm` : `Size: ${fmt(t.dims.w)} × ${fmt(t.dims.h)} × ${fmt(t.dims.d)} cm`);
   return lines.join('\n');
 }
+
+// How something on a side with a pocket is held there, for the packing list.
+const pocketed = (pk, p) => (pk.faces[p.face].pocket ? (outsidePocket(pk, p) ? 'Under the side straps' : 'In the side pocket') : '');
 
 const padName = (pk) => (pk.belt.slim ? `Slim belt pad ${pk.belt.slim.label}` : '3-piece belt pad');
 
@@ -258,6 +261,9 @@ export function createUI(actions, thumbnail) {
       $('act-mirror').hidden = clipsOn(def) || (sticks(def) && !mirrorSpot(pk, sel, lo.pouches));
       $('act-turn').hidden = !sticks(def) || !canLie(pk.faces[sel.face], def, !sel.turn);
       $('act-turn').setAttribute('aria-pressed', !!sel.turn);
+      const side = pk.faces[sel.face];
+      $('act-pocket').hidden = !side.pocket || pocketSpots(side, def).length < 2;
+      $('act-pocket').textContent = sel.col ? 'Inside' : 'Outside';
       const made = colorsOf(def);
       $('sel-colors').hidden = made.length === 1;
       swatches($('sel-colors'), sel.color, (c) => actions.setColor(sel.id, c), made);
@@ -365,6 +371,7 @@ export function createUI(actions, thumbnail) {
   $('picture').addEventListener('click', (e) => { if (e.target === $('picture')) $('picture').close(); });
   $('act-mirror').onclick = actions.mirror;
   $('act-turn').onclick = actions.turn;
+  $('act-pocket').onclick = actions.pocket;
   $('act-remove').onclick = actions.remove;
   $('copy-list').onclick = async () => {
     if (await actions.copyList()) flash($('copy-list'), 'Copied');
