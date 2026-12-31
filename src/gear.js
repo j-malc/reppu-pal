@@ -349,6 +349,11 @@ Object.assign(PACKS, {
   },
 });
 
+// Heights on a Hatka's front, up from its bottom: the middles of its rows of webbing, and of its loop field.
+export const HATKA_ROWS = [31.3, 26.52, 11.28, 6.2];
+export const HATKA_LOOP = 33.3;
+// The three lower rows, with room for two more between the pairs.
+const hatkaRows = (columns, u0) => ({ columns, rows: 5, topY: HATKA_ROWS[1] + PALS.webbing / 2, ...(u0 !== undefined && { u0 }), blocked: [], sparse: true, gap: [1, 2] });
 // Worn by itself. Its bag is the one drawn for riding on a bigger pack.
 Object.assign(PACKS, {
   hatka_12: {
@@ -358,15 +363,16 @@ Object.assign(PACKS, {
     weight: 480,
     style: 'hatka',
     lid: { type: 'none' },
-    loopField: { w: 14.6, h: 10, y: 34.3, proud: 0.3 },
+    loopField: { w: 14.6, h: 10, y: HATKA_LOOP, proud: 0.3 },
     // Its shoulder straps stand up to `top`.
     harness: { type: 'hatka', top: 52 },
-    // Four rows, in two pairs, run around the front from one side seam to the other. The top one is mostly under the loop
-    // field, so nothing goes on it.
+    // Four rows, in two pairs, run around the front from one side seam to the other: four channels either way from the
+    // middle, and a short end. The outer ones are on its sides. The top row is mostly under the loop field, so nothing
+    // goes on it.
     faces: {
-      front: { columns: 6, rows: 5, topY: 28.47, blocked: [], sparse: true, gap: [1, 2], tops: [28.47, 23.3, 18.1, 12.97, 8.17] },
-      left: { columns: 2, rows: 5, topY: 28.47, u0: -1.05, blocked: [], sparse: true, narrow: true, gap: [1, 2], tops: [28.47, 23.3, 18.1, 12.97, 8.17] },
-      right: { columns: 2, rows: 5, topY: 28.47, u0: -6.57, blocked: [], sparse: true, narrow: true, gap: [1, 2], tops: [28.47, 23.3, 18.1, 12.97, 8.17] },
+      front: hatkaRows(6),
+      left: { ...hatkaRows(1, 1.1), narrow: true },
+      right: { ...hatkaRows(1, -4.9), narrow: true },
     },
     straps: [],
     est: [
@@ -815,11 +821,11 @@ export const POUCHES = {
     dims: { w: 25, h: 40, d: 15 },
     footprint: [0, 0],
     palsTop: 0,
-    strapRow: 10.15,
+    strapRow: 10.01,
     // Rolled down once, as Savotta shows it, it stands this much taller than the 40 cm they list.
     over: 6,
     // The two webbing rows used sit a little above its middle.
-    strapMid: 1.85,
+    strapMid: 1.29,
     buckleU: 9.6,
     volume: 12,
     weight: 480,

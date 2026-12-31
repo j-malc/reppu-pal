@@ -331,7 +331,7 @@ export function buildHatka(pk, ck) {
   g.add(sewn((t) => on(lerp(-w / 2 + 2.2, w / 2 - 2.2, t), mouth - 0.6), 1.3, 0, 0.16, cloth, 50));
   g.add(sewn((t) => on(lerp(-w / 2 + 2.2, w / 2 - 2.2, t), mouth + 0.1), 0.14, 0, 0.1, plain('#1b1b1a'), 50));
   stitches(g, (t) => on(lerp(-w / 2 + 2.4, w / 2 - 2.4, t), mouth - 1.1), w - 4.8, 0.15, tack);
-  for (const sx of [-1, 1]) g.add(sewn((t) => body.eval(V3((sx * w) / 2, lerp(3, mouth, t), -0.4)), 0.3, 0, 0.12, cloth, 50));
+  for (const sx of [-1, 1]) g.add(sewn((t) => body.eval(V3((sx * w) / 2, lerp(3, mouth, t), -1.2)), 0.3, 0, 0.12, cloth, 50));
 
   // The ends of the roll come together behind and clip.
   const clipY = h + 3;

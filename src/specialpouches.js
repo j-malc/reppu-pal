@@ -1,6 +1,6 @@
 // Pouches with a construction of their own: magazine, tool, dump, medical, Askare and Hatka. Units are cm.
 import * as THREE from 'three';
-import { PALS } from './gear.js';
+import { HATKA_LOOP, HATKA_ROWS, PALS } from './gear.js';
 import { UV_SPAN, fabric, plain } from './materials.js';
 import { SoftBody, V3, box, cord, drape, lerp, mesh, ribbon, sewn, sheet } from './shapes.js';
 import { LOOP, curvedLoopPanel, loopPanel, overTop, palsRow, panel } from './webbing.js';
@@ -364,10 +364,12 @@ export const SPECIAL = {
     const body = pouchBody('hatka_12l');
     g.add(body.mesh(fabric(ck, 'body'), 0.8));
     const front = (x, y) => body.eval(V3(x, y - h, d));
-    // Webbing runs right around to the side seams.
+    // Webbing runs right around to the side seams, this far from the one down the middle. It has four channels either
+    // way, a little wider than most, and a short end.
+    const [reach, channel] = [19, 4.06];
     const around = (y) => (t) => {
       const half = w / 2;
-      const run = 2 * (half + 8);
+      const run = 2 * reach;
       const s = (t - 0.5) * run;
       const a = Math.abs(s);
       const sg = Math.sign(s) || 1;
@@ -378,19 +380,17 @@ export const SPECIAL = {
       const back = Math.max(0, a - flat - (Math.PI / 2) * r);
       return body.eval(V3(sg * (flat + r * Math.sin(q)), y - h, d - r * (1 - Math.cos(q)) - back));
     };
-    for (const y of [6.9, 11.7, 27.2, 32]) {
-      // Sewn down every channel, counted from the seam down the middle.
-      const run = w + 16;
-      g.add(sewn(around(y), PALS.webbing, 0, (k) => 0.12 + 0.2 * Math.abs(Math.sin(((k / 100 - 0.5) * run * Math.PI) / PALS.colPitch)) ** 0.6, fabric(ck, 'printweb'), 100));
-      for (let c = -5; c <= 5; c++) g.add(sewn((t) => around(y)(0.5 + (c * PALS.colPitch) / run + (t - 0.5) * 0.005), PALS.webbing * 0.94, 0.05, 0.2, tack, 1));
+    for (const y of HATKA_ROWS) {
+      g.add(sewn(around(y), PALS.webbing, 0, (k) => 0.12 + 0.2 * Math.abs(Math.sin(((k / 100 - 0.5) * 2 * reach * Math.PI) / channel)) ** 0.6, fabric(ck, 'printweb'), 100));
+      for (let c = -4; c <= 4; c++) g.add(sewn((t) => around(y)(0.5 + (c * channel) / (2 * reach) + (t - 0.5) * 0.005), PALS.webbing * 0.94, 0.05, 0.2, tack, 1));
     }
     // Level edges, though the bag narrows toward the top.
     const level = (x, y) => { const e = front(x || 0.01, y); return front((x * x) / (x ? e.p.x : 1), y); };
-    g.add(curvedLoopPanel(level, 0, 34.3, 14.6, 10, ck, 0.3));
+    g.add(curvedLoopPanel(level, 0, HATKA_LOOP, 14.6, 10, ck, 0.3));
     g.add(sewn((t) => front(0, lerp(1.5, 41, t)), 0.16, 0, 0.07, fabric(ck, 'piping'), 40));
     // The seam down the middle goes through the panel too.
-    const onPanel = drape(level, 0, 34.3, 14.6, 10);
-    stitches(g, (t) => onPanel(0, lerp(39, 29.6, t)), 9.4, 0.3 + LOOP - 0.02, fabric(ck, 'tack'));
+    const onPanel = drape(level, 0, HATKA_LOOP, 14.6, 10);
+    stitches(g, (t) => onPanel(0, HATKA_LOOP + lerp(4.7, -4.7, t)), 9.4, 0.3 + LOOP - 0.02, fabric(ck, 'tack'));
     // Rolled mouth, clipped shut behind.
     const roll = new SoftBody(w * 0.76, 4.4, 4.6, { r: 2.1, crown: [0.6, 0.2, 0.2], wrinkle: 0.35, seed: 13, center: [0, def.over - 2.2, d * 0.55] });
     g.add(roll.mesh(fabric(ck, 'body'), 0.6));
