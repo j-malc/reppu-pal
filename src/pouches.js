@@ -46,11 +46,9 @@ export function pouchBody(type) {
   const small = Math.min(w, d) / 14;
   const lidded = def.style === 'lidded';
   const drop = lidded ? 0.5 : 0;
-  const wide = w > h;
   const body = new SoftBody(w, h - drop, d, {
     r: lidded ? 1.3 : def.style === 'zipped' ? 1.6 : 1.8,
-    // One that lies down has rounder corners at the top.
-    warp: wide ? (q) => { q.y -= 1.3 * smooth((Math.abs(q.x) - w / 2 + 4.2) / 4.2) ** 2 * smooth(q.y / (h / 2)); } : null,
+    warp: def.arch ? (q) => { const [reach, down] = def.arch; q.y -= down * smooth((Math.abs(q.x) - w / 2 + reach) / reach) ** 2 * smooth(q.y / (h / 2)); } : null,
     crown: lidded ? [0.45, 0.5, 0.55] : [0.5 + 0.5 * small, 0.5 + 0.4 * small, 0.6 + 0.5 * small],
     wrinkle: 0.2, seed: w + h, center: [0, -(h + drop) / 2, d / 2],
   });

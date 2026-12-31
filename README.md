@@ -16,7 +16,7 @@ This is an unofficial fan project. It is not made by, affiliated with or endorse
 - Belts: Utility belt and Combat belt, with an optional pad and harness. Set the waist, measured over your clothes.
 - Plate carrier: Varjelus, with a PALS placard, a 3x2 magazine placard or neither, side armour bags, a groin flap and comfort pads. The waist sets how far the cummerbund wraps.
 - Click or tap a pouch on the shelf to add it to the best open spot, or drag it onto the pack.
-- Among the pouches are the two horizontal ones that Savotta no longer makes.
+- Among the pouches are the horizontal and vertical ones that Savotta no longer makes.
 - Zoom with a pinch, on a phone or a trackpad, or with the wheel.
 - Drag a pouch along its webbing or around to another side, or off the pack to remove it. On a phone, tap it first; swiping anywhere else turns the pack.
 - On a Kahakka, side pouches ride outside the side pockets, with the pack's straps through their webbing. On the 25L, 4L and 6L ones also go inside: pick one and press Inside or Outside. Tall lidded and zipped pouches can be strapped on too.

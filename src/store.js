@@ -8,7 +8,7 @@ const OLD_KEY = 'savotta-pal:v2';
 const RENAMED_COLORS = { coyote: 'brown' };
 const HISTORY_MAX = 80;
 // More than the webbing of any pack holds.
-const POUCHES_MAX = 60;
+const POUCHES_MAX = 120;
 
 let nextId = 1;
 export const newId = () => nextId++;

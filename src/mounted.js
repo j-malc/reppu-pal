@@ -47,7 +47,7 @@ const mounted = recent();
 export function buildMounted(pk, p, lo, from = p) {
   const def = POUCHES[p.type];
   const lie = def.style === 'trinket' ? { way: packing(def, from), turn: !!p.turn } : {};
-  const key = `${pk.key ?? pk.name}|${p.type}|${p.color}|${p.face}|${p.col}|${p.row}|${p.turn}|${lie.way}|${lo.lidRouting}|${lo.pouches.some((q) => clipsOn(POUCHES[q.type]))}|${pk.faces[p.face].pocket && lo.packColor}`;
+  const key = `${pk.key ?? pk.name}|${p.type}|${p.color}|${p.face}|${p.col}|${p.row}|${p.turn}|${lie.way}|${lo.lidRouting}|${lo.pouches.find((q) => clipsOn(POUCHES[q.type]))?.type}|${pk.faces[p.face].pocket && lo.packColor}`;
   // Always room for everything on this pack, so nothing on screen is let go.
   return mounted(key, lo.pouches.length + 24, () => {
     const s = seatOf(pk, p, lo);
@@ -55,13 +55,16 @@ export function buildMounted(pk, p, lo, from = p) {
     const pouch = buildPouch(p.type, p.color, true, lie);
     if (outsidePocket(pk, p)) {
       all.add(pouch);
-      holdStraps(pk, p, all);
+      holdStraps(pk, p, lo, all);
     } else if (pk.faces[p.face].pocket) {
       // Zip pulls and seams are pressed in by the cloth around them.
       const { w, d } = def.dims;
       all.add(press(bake(new THREE.Group().add(pouch)), (q) => { q.x = clamp(q.x, -w / 2, w / 2); q.z = Math.min(q.z, d); }));
       stuffPocket(pk, p, lo.packColor, all);
-    } else all.add(pouch, weave(def, p.color, s));
+    } else {
+      all.add(pouch, weave(def, p.color, s));
+      holdStraps(pk, p, lo, all);
+    }
     const g = press(bake(all), s.bend);
     if (s.rows.length || s.at) g.add(contactShade(pk, p, s, hostSurface(pk, p.face)));
     return g;

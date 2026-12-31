@@ -2,7 +2,7 @@
 // the frameless padded harness all three use. Units are cm, in pack coordinates.
 import * as THREE from 'three';
 import { PALS, POUCHES } from './gear.js';
-import { pouchRect } from './layout.js';
+import { clipsOn, pouchRect } from './layout.js';
 import { fabric, plain, webbingFor } from './materials.js';
 import { SoftBody, V3, bake, box, dRing, ladderlock, lerp, mesh, pad, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
 import { acrossOf, cubicAt, facing, strapLoops } from './packharness.js';
@@ -110,16 +110,22 @@ export function stuffPocket(pk, p, ck, g) {
   g.add(sewn((t) => at(0, lerp(y0, y1, t), mid.z + deep), PALS.webbing, (k) => lift(k) - 0.12, lift, webbingFor(pk, ck, 'side'), 90));
 }
 
-// A side pouch held outside the pocket: the pack's straps go through the webbing down its outer face, which keeps it from
-// sliding down.
-export function holdStraps(pk, p, g) {
+// A side pouch on the side of a pack: the pack's straps go through the webbing down its outer face, which also keeps one
+// that nothing else holds from sliding down.
+export function holdStraps(pk, p, lo, g) {
   const def = POUCHES[p.type];
-  if (def.style !== 'side') return;
-  const { w, d } = def.dims;
+  if (def.style !== 'side' || (p.face !== 'left' && p.face !== 'right')) return;
+  const { w, h, d } = def.dims;
   const body = pouchBody(p.type);
-  const { top } = pouchRect(pk, p);
+  const { top, cu } = pouchRect(pk, p);
+  const clip = lo.pouches.map((q) => POUCHES[q.type]).find(clipsOn);
+  // Straps that go to the sides of something on the front slant all the way, and no longer meet the loops.
+  if (clip?.sideZ && !pk.faces[p.face].pocket) return;
   const print = fabric(p.color, 'printweb');
   for (const y of new Set(pk.straps.filter((s) => s.type === 'compression').map((s) => s.y - top))) for (const x of [-(w / 2 - 3.1), w / 2 - 3.1]) {
+    if (y > -2 || y < 2 - h) continue;
+    // Toward the front they start to slant up or down to what is clipped on there.
+    if (clip && !pk.faces[p.face].pocket && (p.face === 'left' ? 1 : -1) * (cu + x) > pk.dims.d / 2 - 4) continue;
     const lift = (k) => 0.2 + 0.58 * smooth((1 - Math.abs(k / 12 - 1)) / 0.42);
     g.add(sewn((t) => body.eval(V3(x, y + lerp(2.6, -2.6, t), d)), PALS.webbing * 1.01, (k) => lift(k) - 0.13, lift, print, 24));
     for (const e of [2.6, -2.6]) g.add(sewn((t) => body.eval(V3(x, y + e + (t - 0.5) * 0.2, d)), PALS.webbing * 0.94, 0.05, 0.24, fabric(p.color, 'tack'), 1));

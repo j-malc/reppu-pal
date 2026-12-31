@@ -302,9 +302,9 @@ function askareBody(W, H, def, ck, down = V3(0, -1, 0)) {
   return g;
 }
 
-// Lies down, with a two-way zip over its top from side to side between two seams, its pulls on top. Loops of webbing
-// at both ends of the zip, and a label on the plain front.
-function horizontal(type, def, ck) {
+// Plain, lying down or upright, with a two-way zip over its top from side to side between two seams, its pulls on top.
+// Loops of webbing at both ends of the zip, and a label on the front.
+function plainPouch(type, def, ck) {
   const { w, h, d } = def.dims;
   const g = new THREE.Group();
   const body = pouchBody(type);
@@ -328,13 +328,16 @@ function horizontal(type, def, ck) {
     g.add(sewn((t) => { const a = lerp(-0.1, 1.1, t) * Math.PI; return { p: p.clone().add(V3(sx * 1.5 * Math.sin(a), 0.5 * Math.cos(a) - 0.5 * Math.sin(a), 0)), n: V3(sx * Math.sin(a), Math.cos(a), 0).normalize() }; }, 1.9, 0, 0.14, fabric(ck, 'web'), 16));
   }
   // Both pulls lie on top toward one end.
-  for (const [k, x] of [0.5, w / 2 - r - 5].entries()) {
+  for (const [k, x] of (w > h ? [0.5, w / 2 - r - 5] : [-2.4, 1]).entries()) {
     const { p, n } = body.eval(V3(x, 0, mid));
-    zipPull(g, p.addScaledVector(n, 0.12), n, V3(1, 0, 0).addScaledVector(n, -n.x).normalize(), ck, undefined, k ? 0.8 : 0.9);
+    const along = V3(1, 0, 0).addScaledVector(n, -n.x).normalize();
+    // They hang down with the cloth where it curves away.
+    const drop = (t) => { const q = p.clone().addScaledVector(along, t); return Math.min(0, body.eval(V3(Math.min(q.x, w / 2 - 1), 0, mid)).p.y - q.y); };
+    zipPull(g, p.clone().addScaledVector(n, 0.12), n, along, ck, w > h ? undefined : drop, k ? 0.8 : 0.9);
   }
   // Label without the name, as plain bars.
   const front = (x, y) => body.eval(V3(x, y, d));
-  const y = -0.7 * h;
+  const y = -(w > h ? 0.7 : 0.78) * h;
   g.add(panel(front, 0, y, 5.8, 3.3, 0.14, fabric(ck, 'tack')));
   for (const [dy, wide, tall] of [[0.6, 3.6, 0.36], [-0.3, 2, 0.17], [-0.75, 2.6, 0.17]]) g.add(panel(front, 0, y + dy, wide, tall, 0.2, plain('#cfcabb', 0.9)));
   backStraps(g, def, ck, body);
@@ -342,8 +345,11 @@ function horizontal(type, def, ck) {
 }
 
 export const SPECIAL = {
-  horizontal_1l: (def, ck) => horizontal('horizontal_1l', def, ck),
-  horizontal_3l: (def, ck) => horizontal('horizontal_3l', def, ck),
+  horizontal_1l: (def, ck) => plainPouch('horizontal_1l', def, ck),
+  horizontal_3l: (def, ck) => plainPouch('horizontal_3l', def, ck),
+  vertical_2l: (def, ck) => plainPouch('vertical_2l', def, ck),
+  vertical_4l: (def, ck) => plainPouch('vertical_4l', def, ck),
+  vertical_6l: (def, ck) => plainPouch('vertical_6l', def, ck),
   // Worn, it lies 35 wide. On a pack it is stood on end.
   askare(def, ck) {
     const g = askareBody(def.dims.h, def.dims.w, def, ck, V3(-1, 0, 0));

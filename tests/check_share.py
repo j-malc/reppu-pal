@@ -31,6 +31,14 @@ ROUND_TRIP = """async () => {
     const at = (p) => [p.type, p.face, p.col, p.row, !!p.turn].join(' ');
     S.sanitize(k, lo).pouches.forEach((p, i) => { if (at(p) !== at(lo.pouches[i])) bad.push(`${k}: the app put ${at(lo.pouches[i])}, and a reload ${at(p)}`); });
   }
+  // As many of the smallest pouch as there is webbing for.
+  for (const k of ['jaakari_xl', 'varjelus', 'kantamus_60']) {
+    const lo = S.sanitize(k, { waist: 140, placard: 'pals', flap: true });
+    const pk = L.setUp(G.PACKS[k], lo);
+    for (let spot; (spot = L.bestSpot(pk, 'multitool_pouch', lo.pouches));) lo.pouches.push({ id: 0, type: 'multitool_pouch', color: 'black', ...spot, note: '' });
+    const back = H.fromHash(H.toHash(k, lo)).loadout.pouches.length;
+    if (back !== lo.pouches.length || lo.pouches.length < 50) bad.push(`${k}: ${lo.pouches.length} pouches go in a link, and ${back} come out`);
+  }
   // A tall pouch on a short pack starts above the first row.
   const high = S.sanitize('jaakari_s', { packColor: 'black', pouches: [{ type: 'side_pouch_8l', color: 'black', face: 'left', col: 0, row: -1 }] });
   if (high.pouches[0].row !== -1 || H.fromHash(H.toHash('jaakari_s', high)).loadout.pouches[0].row !== -1) bad.push('a row above the first');
@@ -64,7 +72,7 @@ HOSTILE = {
     'markup as a pouch': (PACK + '<img src=x onerror=window.pwned=1>.green.front.0.0', 0),
     'built-in names': (PACK + 'constructor.black.front.0.0/--proto--.black.--proto--.0.0/tostring.valueof.front.1.1', 0),
     'absurd numbers': (PACK + 'mag-1.black.front.1e99.-5/mag-1.black.front.NaN.Infinity', 2),
-    'hundreds of pouches': (PACK + '/'.join(['mag-1.black.front.0.0'] * 340), 60),
+    'hundreds of pouches': (PACK + '/'.join(['mag-1.black.front.0.0'] * 340), 120),
     'a bracket stuck to the end': (PACK + 'mag-1.black.front.1.1)', 1),
     'a broken belt': ('#v1/combat-belt.x.y.1e9.z.q.constructor.w', 0),
 }

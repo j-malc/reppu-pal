@@ -142,7 +142,7 @@ export function createUI(actions, thumbnail) {
         const guessed = def.est.includes('volume');
         const card = el('button', { type: 'button', className: 'card', title: `Add ${def.name}`, dataset: { type }, aria: { label: `Add ${def.name}${def.volume ? `, ${guessed ? 'about ' : ''}${def.volume} litres` : ''}` } },
           el('span', { className: 'thumb' }, el('img', { alt: '', draggable: false })),
-          el('b', {}, short.replace(/^(\d+)x(\d+)$/, '$1 × $2').replace(/ (hip|chest) pack/, '').replace('Trifold ', '').replace(' pouch, horizontal', '').replace('mag pouch', 'mag').replace('Horizontal pouch', 'Horizontal')),
+          el('b', {}, short.replace(/^(\d+)x(\d+)$/, '$1 × $2').replace(/ (hip|chest) pack/, '').replace('Trifold ', '').replace(' pouch, horizontal', '').replace('mag pouch', 'mag').replace(/^(Horizontal|Vertical) pouch/, '$1')),
           def.volume && !/\dL/.test(def.name) ? el('small', {}, `${guessed ? '~' : ''}${def.volume} L`) : null);
         wireCard(card, type);
         cards.append(card);
