@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { HATKA_LOOP, HATKA_ROWS, PALS } from './gear.js';
 import { UV_SPAN, fabric, plain } from './materials.js';
-import { SoftBody, V3, box, cord, drape, lerp, mesh, ribbon, sewn, sheet } from './shapes.js';
-import { LOOP, curvedLoopPanel, loopPanel, overTop, palsRow, panel } from './webbing.js';
-import { backStraps, cup, overBrow, piping, pouchBody, stitches, zipPull, zipPulls } from './pouches.js';
+import { SoftBody, V3, box, cord, drape, lerp, mesh, ribbon, sewn, sheet, smooth, srBuckle } from './shapes.js';
+import { BACK, LOOP, UP, curvedLoopPanel, loopPanel, overTop, palsRow, panel } from './webbing.js';
+import { backStraps, cup, hatkaLoop, overBrow, piping, pouchBody, stitches, zipPull, zipPulls } from './pouches.js';
+import { aroundBar } from './strapends.js';
 
 // Binding tape folded over a cut edge: an even width all along, however the edge turns. `edge` is
 // the edge as { p, n } points and `into` a point well inside the cloth.
@@ -344,6 +345,83 @@ function plainPouch(type, def, ck) {
   return g;
 }
 
+// The mouth of a Hatka, rolled down once into a flat band. It runs across the front, bends around both sides and comes
+// back behind, where the webbing sewn along its edge comes out of either end and meets in a buckle.
+function rolledMouth(g, def, ck) {
+  const tall = 3.5;
+  const y = def.over - tall / 2;
+  const [half, front, back, turn] = [8.4, 10, 5.1, 1.7];
+  const end = 4.7;
+  // Seen from above, half of the band's middle line: from the middle of the front around to its end behind.
+  const line = [];
+  const arc = (cx, cz, a0) => { for (let k = 0; k <= 8; k++) { const a = a0 + (k / 8) * (Math.PI / 2); line.push([cx + turn * Math.cos(a), cz - turn * Math.sin(a)]); } };
+  for (let x = 0; x < half - turn; x += 0.55) line.push([x, front]);
+  arc(half - turn, front - turn, -Math.PI / 2);
+  for (let z = front - turn - 0.5; z > back + turn; z -= 0.5) line.push([half, z]);
+  arc(half - turn, back + turn, 0);
+  for (let x = half - turn - 0.4; x > end; x -= 0.4) line.push([x, back]);
+  line.push([end, back]);
+  const path = [...line.slice(1).map(([x, z]) => [-x, z]).reverse(), ...line];
+  const n = path.length - 1;
+  const far = [0];
+  for (let k = 1; k <= n; k++) far.push(far[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1]));
+  const sides = 36;
+  const [pos, uv, idx] = [[], [], []];
+  const bent = (v, e) => Math.sign(v) * Math.abs(v) ** e;
+  path.forEach(([x, z], k) => {
+    const [a, b] = [path[Math.max(0, k - 1)], path[Math.min(n, k + 1)]];
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    // Away from the middle of the bag.
+    const out = [-(b[1] - a[1]) / long, (b[0] - a[0]) / long];
+    const left = Math.min(far[k], far[n] - far[k]);
+    // Thick where all of it is rolled up, and pressed flat where it ends.
+    const deep = lerp(0.5, 1.1, smooth(left / 4.5)) * (1 - 0.35 * (1 - smooth(left / 0.5)));
+    const high = (tall / 2) * (1 - 0.1 * (1 - smooth(left / 0.6)));
+    const s = far[k];
+    for (let q = 0; q <= sides; q++) {
+      const t = (q / sides) * 2 * Math.PI;
+      const [up, away] = [bent(Math.sin(t), 0.62), bent(Math.cos(t), 0.75)];
+      const crease = 0.09 * Math.sin(s * 0.9 + 1.1 * up) + 0.06 * Math.sin(s * 2.3 - 1.7 * up + 1);
+      const o = deep * away * (1 + 0.1 * Math.max(0, -up)) + crease * away;
+      pos.push(x + out[0] * o, y + high * up + 0.1 * Math.sin(s * 0.55 + 2) * smooth(left / 3), z + out[1] * o);
+      uv.push(s / UV_SPAN, ((q / sides) * (2 * tall + 3)) / UV_SPAN);
+    }
+  });
+  const row = sides + 1;
+  for (let k = 0; k < n; k++) for (let q = 0; q < sides; q++) { const a = k * row + q; idx.push(a, a + row, a + 1, a + 1, a + row, a + row + 1); }
+  for (const k of [0, n]) {
+    const c = pos.length / 3;
+    pos.push(path[k][0], y, path[k][1]);
+    uv.push(uv[2 * k * row], 0);
+    for (let q = 0; q < sides; q++) { const a = k * row + q; idx.push(...(k ? [c, a + 1, a] : [c, a, a + 1])); }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // One shading across the line where the way around it starts and ends.
+  const nor = geo.attributes.normal;
+  for (let k = 0; k <= n; k++) {
+    const [a, b] = [k * row, k * row + sides];
+    const both = V3(0, 0, 0).fromBufferAttribute(nor, a).add(V3(0, 0, 0).fromBufferAttribute(nor, b)).normalize();
+    for (const v of [a, b]) nor.setXYZ(v, ...both);
+  }
+  g.add(mesh(geo, fabric(ck, 'body')));
+  // The cloth of its back, coming up into the roll behind the buckle.
+  g.add(new SoftBody(2 * half - 1.2, 5, 4.2, { r: 1.6, crown: [0.3, 0.5, 0.2], wrinkle: 0.5, seed: 6, center: [0, y - 1.6, back + 2.5] }).mesh(fabric(ck, 'body'), 0.6));
+
+  const web = fabric(ck, 'web');
+  const clip = srBuckle(fabric(ck, 'hardware'), web);
+  clip.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(UP, V3(1, 0, 0), BACK));
+  clip.position.set(0, y, back + 0.3);
+  g.add(clip);
+  for (const sx of [-1, 1]) {
+    const run = [1.95, 2.6, 3.4, 4.2, end + 0.6].map((x) => V3(sx * x, y, back));
+    g.add(ribbon(run, run.map(() => BACK), UP, PALS.webbing, -0.1, 0.1, web));
+  }
+}
+
 export const SPECIAL = {
   horizontal_1l: (def, ck) => plainPouch('horizontal_1l', def, ck),
   horizontal_3l: (def, ck) => plainPouch('horizontal_3l', def, ck),
@@ -397,21 +475,13 @@ export const SPECIAL = {
     // The seam down the middle goes through the panel too.
     const onPanel = drape(level, 0, HATKA_LOOP, 14.6, 10);
     stitches(g, (t) => onPanel(0, HATKA_LOOP + lerp(4.7, -4.7, t)), 9.4, 0.3 + LOOP - 0.02, fabric(ck, 'tack'));
-    // Rolled mouth, clipped shut behind.
-    const roll = new SoftBody(w * 0.76, 4.4, 4.6, { r: 2.1, crown: [0.6, 0.2, 0.2], wrinkle: 0.35, seed: 13, center: [0, def.over - 2.2, d * 0.55] });
-    g.add(roll.mesh(fabric(ck, 'body'), 0.6));
-    g.add(cord([-0.38, -0.2, 0, 0.2, 0.38].map((x) => { const e = roll.eval(V3(x * w * 0.98, def.over - 3.4, d)); return e.p; }), 0.12, fabric(ck, 'piping'), false, 30));
-    // Webbing loops standing up along the bottom seam, and the sewn stubs its shoulder straps come off.
+    rolledMouth(g, def, ck);
+    // Webbing loops standing up along the bottom seam, and the ones its shoulder straps come off.
     for (const x of [-7, 7]) {
       const at = body.eval(V3(x, -h + 1.1, d - 0.6));
       g.add(sewn((t) => { const a = lerp(-0.2, 1.2, t) * Math.PI; return { p: at.p.clone().addScaledVector(at.n, 0.9 * Math.sin(a)).add(V3(0, 0.32 * Math.cos(a), 0)), n: at.n.clone().multiplyScalar(Math.sin(a)).add(V3(0, Math.cos(a), 0)).normalize() }; }, 2.4, 0, 0.14, web, 14));
     }
-    for (const sx of [-1, 1]) {
-      const { p } = body.eval(V3((sx * w) / 2, -h + 5, 3.6));
-      const out = V3(sx * 0.62, 0, -0.78);
-      const side = V3(sx * 0.78, 0, 0.62);
-      g.add(sewn((t) => { const a = lerp(-0.12, 1.12, t) * Math.PI; return { p: p.clone().addScaledVector(out, 1.9 * Math.sin(a)).addScaledVector(side, 0.28 * Math.cos(a)), n: out.clone().multiplyScalar(Math.sin(a)).addScaledVector(side, Math.cos(a)).normalize() }; }, 2.4, 0, 0.14, web, 18));
-    }
+    for (const sx of [-1, 1]) g.add(aroundBar(hatkaLoop(body, sx, -h, 0), web));
     return g;
   },
 

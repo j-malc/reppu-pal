@@ -20,8 +20,29 @@ export function hatkaBody(top = 0, back = 0) {
   const tall = h + over - 2.5;
   return new SoftBody(w, tall, d, {
     r: 4.6, crown: [0.8, 1.2, 1], wrinkle: 0.5, seed: 11, center: [0, top - h + tall / 2, back + d / 2],
-    warp: (q) => { const up = Math.max(0, q.y / tall - 0.2) / 0.3; q.x *= 1 - 0.13 * up * up; q.z = q.z * (1 - 0.42 * up * up) + 0.9 * up * up; },
+    warp: (q) => {
+      const up = Math.max(0, q.y / tall - 0.2) / 0.3;
+      // Gathered where it goes into the roll.
+      const pull = 0.3 * up ** 4;
+      const [x, z] = [q.x / (w / 2), q.z / (d / 2)];
+      q.z -= Math.sign(q.z) * pull * z * z * (0.5 + 0.5 * Math.sin(q.x * 1.15 + 0.9 * Math.sin(q.x * 0.4)));
+      q.x -= Math.sign(q.x) * pull * x * x * (0.5 + 0.5 * Math.sin(q.z * 1.6 + 0.7));
+      q.x *= 1 - 0.13 * up * up;
+      q.z = q.z * (1 - 0.42 * up * up) + 0.9 * up * up;
+    },
   });
+}
+
+// The loop of webbing in a Hatka's side seam that holds the lower end of a shoulder strap, on side `sx` of its bag. `bar` is
+// the middle of the ring's straight bar in it; the ring lies against the side, its round end `up`, and looks `out`.
+export function hatkaLoop(body, sx, bottom, back) {
+  const { w } = POUCHES.hatka_12l.dims;
+  const at = (z) => body.eval(V3((sx * w) / 2, bottom + 4.1, back + z));
+  const [seam, there] = [at(6.25), at(4.75)];
+  const out = there.n;
+  const up = V3(0, 0.42, -0.9);
+  up.addScaledVector(out, -up.dot(out)).normalize();
+  return { bar: there.p.clone().addScaledVector(out, 0.5), up, out, from: seam.p, n: seam.n };
 }
 
 export function pouchBody(type) {

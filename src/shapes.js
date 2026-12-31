@@ -520,6 +520,23 @@ export function ladderlock(material, width = 2.54) {
   return g;
 }
 
+// Ladderlock at the end of a shoulder strap. The webbing goes over its bar, and a thumb tab at its lower edge lets it out.
+export function strapLock(material) {
+  const g = new THREE.Group();
+  g.add(mesh(cached('strap-lock', () => plate([
+    ...arc(1.35, 0.72, 0.4, 0, 90, 4), ...arc(-1.35, 0.72, 0.4, 90, 180, 4), [-1.72, -0.55], [-1.62, -0.95], [-1.3, -1.35], [-0.85, -1.7], [-0.4, -1.9], [0.4, -1.9], [0.85, -1.7], [1.3, -1.35], [1.62, -0.95], [1.72, -0.55],
+  ], 0.55, 0.12, [[-1.32, -0.62], [-1.32, 0.62], [1.32, 0.62], [1.32, -0.62]])), material));
+  g.add(box(2.8, 0.4, 0.4, material, 0, 0, 0.35));
+  return g;
+}
+
+// The same slide in thin steel.
+export function flatSlide(material) {
+  const m = slide(material);
+  m.scale.z = 0.4;
+  return m;
+}
+
 // Slide for 25 mm webbing with rounded corners. The webbing comes up through it over a bar in the middle,
 // which it hides.
 export function slide(material) {
@@ -577,6 +594,11 @@ export function dRing(material) {
   return mesh(cached('d-ring', () => plate([
     [-1.7, -0.3], [1.7, -0.3], ...arc(0.8, 1.15, 0.9, 0, 80, 5), ...arc(-0.8, 1.15, 0.9, 100, 180, 5),
   ], 0.52, 0.15, [[-1.42, 0.02], [-1.42, 1.1], [-0.85, 1.74], [0.85, 1.74], [1.42, 1.1], [1.42, 0.02]])), material);
+}
+
+// D-ring of bent steel wire, standing on its straight bar.
+export function wireRing(material) {
+  return mesh(cached('wire-ring', () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([[-1.1, 0], [0, 0], [1.1, 0], [1.42, 0.24], ...arc(0, 0.32, 1.42, 12, 168, 8), [-1.42, 0.24]].map(([x, y]) => V3(x, y, 0)), true, 'centripetal'), 60, 0.16, 7, true)), material);
 }
 
 // ---------------------------------------------------------------- merging

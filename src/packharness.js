@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { PALS } from './gear.js';
 import { fabric, plain, webbingFor } from './materials.js';
-import { SoftBody, V3, box, cord, ladderlock, lerp, mesh, pad, ribbon, sewn, srBuckle } from './shapes.js';
+import { SoftBody, V3, box, cord, ladderlock, lerp, mesh, pad, ribbon, sewn, slide, smooth, srBuckle, strapLock } from './shapes.js';
+import { band, lay, lockAt, throughLock } from './strapends.js';
 import { LID_TOP_RISE, harnessShift } from './layout.js';
 import { buildHipBelt } from './hipbelt.js';
 import { BACK, UP } from './webbing.js';
@@ -155,6 +156,13 @@ export function facing(pts, across, away) {
   });
 }
 
+// A shoulder strap nearly stands on end at the top, where `facing` can't tell its sides apart: the same side of it from
+// its middle all the way up.
+export function oneSide(nrm) {
+  for (let k = (nrm.length >> 1) - 1; k >= 0; k--) if (nrm[k].dot(nrm[k + 1]) < 0) nrm[k].negate();
+  return nrm;
+}
+
 // Webbing across a padded shoulder strap, edge to edge and turning down with its rounded sides.
 export function strapLoops(g, pts, nrm, across, spots, web) {
   for (const k of spots) {
@@ -182,6 +190,8 @@ export function buildPaddedHarness(pk, ck) {
   const tack = fabric(ck, 'tack');
   const hw = fabric(ck, 'hardware', pk.hardware);
   const foam = fabric(ck, 'pad');
+  // Where the back's cloth is, for what is sewn to it. On a tube frame that is further in.
+  const sewnAt = back + (pk.harness.tubeFrame ? -0.35 : 0.42);
   const bez = (a, b, c, e, n) => Array.from({ length: n + 1 }, (_, k) => cubicAt(a, b, c, e, k / n));
 
   g.add(new SoftBody(w - 6, 33, 2, { r: 0.8, crown: [0.2, 0.2, 0.5], center: [0, 31, back - 0.7], seed: 4 }).mesh(pk.collar ? fabric(ck, 'solid') : cloth, 1.2));
@@ -189,32 +199,37 @@ export function buildPaddedHarness(pk, ck) {
   for (const sx of [-1, 1]) {
     // Shoulder strap: over the top, out around the shoulder, and down to its ladderlock.
     const pts = bez(V3(sx * 5.2, 47, back - 1), V3(sx * 5.6, 60, back - 9), V3(sx * 9.4, 45, back - 16), V3(sx * 11.6, 25, back - 6.2), 34);
-    const nrm = facing(pts, V3(1, 0, sx * 0.25).normalize(), V3(0, 0.35, -1));
+    const nrm = oneSide(facing(pts, V3(1, 0, sx * 0.25).normalize(), V3(0, 0.35, -1)));
     const across = acrossOf(pts, nrm);
-    g.add(pad(pts, nrm, across, (t) => 6.6 - 2.2 * t * t, 1.1, cloth));
+    const padded = (list) => list.slice(0, 34);
+    g.add(pad(padded(pts), padded(nrm), padded(across), (t) => 6.6 - 2.1 * t * t, 1.1, cloth));
     // Dark mesh on the side that meets your shoulder; the pack side of the curve.
-    g.add(pad(pts.map((p, k) => p.clone().addScaledVector(nrm[k], -0.28)), nrm, across, (t) => 6.3 - 2.2 * t * t, 0.9, foam));
-    g.add(ribbon(pts, nrm, across, PALS.webbing, 0.5, 0.72, strapWeb));
+    g.add(pad(padded(pts).map((p, k) => p.clone().addScaledVector(nrm[k], -0.28)), padded(nrm), padded(across), (t) => 6.3 - 2.1 * t * t, 0.9, foam));
+    // Webbing down the middle, off the end of the pad into the ladderlock.
+    const over = (k) => 0.61 * smooth((34 - k) / 2.4);
+    g.add(ribbon(pts, nrm, across, PALS.webbing, (k) => over(k) - 0.11, (k) => over(k) + 0.11, strapWeb));
     strapLoops(g, pts, nrm, across, [9, 14, 19, 24], strapWeb);
-    // Lower webbing from the ladderlock down to the hip belt.
-    const end = pts.at(-1);
-    const lock = ladderlock(hw);
-    lock.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across.at(-1).clone().negate(), nrm.at(-1).clone().cross(across.at(-1).clone().negate()), nrm.at(-1)));
-    lock.position.copy(end);
-    g.add(lock);
-    const low = bez(end, V3(sx * 12.2, 20, back - 4.4), V3(sx * 12.2, 14, back - 1.8), V3(sx * 11.4, 8.5, back - 0.35), 14);
-    const ln = facing(low, V3(1, 0, 0), BACK);
-    g.add(ribbon(low, ln, V3(1, 0, 0), PALS.webbing, -0.1, 0.12, web));
-    // Load lifter from the shoulder up to the pack's top edge.
-    // Sewn to the back just under the lid, down to a slide on top of the shoulder strap.
-    const from = pts[8].clone().addScaledVector(nrm[8], 0.95);
-    const lift = bez(V3(sx * 7.4, 50.4, back - 0.25), V3(sx * 7.4, 54.6, back - 0.5), V3(sx * 7.2, 53.6, back - 2.8), from, 14);
-    g.add(ribbon(lift, facing(lift, V3(1, 0, 0), V3(0, 1, -1)), V3(1, 0, 0), 2, 0, 0.18, web));
-    g.add(box(2.6, 1.6, 0.3, tack, sx * 7.4, 50.4, back - 0.35));
-    const slide = ladderlock(hw, 2);
-    slide.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(across[8], nrm[8].clone().cross(across[8]), nrm[8]));
-    slide.position.copy(pts[8]).addScaledVector(nrm[8], 0.75);
-    g.add(slide);
+    // Webbing from the hip belt up over the ladderlock's bar, and its loose end.
+    const lock = lockAt(pts, nrm.at(-1));
+    g.add(lay(strapLock(hw), lock.mid, lock.rise, lock.away));
+    const foot = V3(sx * 11.4, 8.5, back - 0.35);
+    const dir = V3(sx * 0.05, 1, -0.24).normalize();
+    const side = V3(1, 0, 0);
+    const low = throughLock({ pts: [foot, foot.clone().addScaledVector(dir, 1.5)], across: [side, side] }, side, dir, lock, V3(sx * 12.8, 14, back - 7), V3(sx * 12.9, 9.5, back - 6.2));
+    g.add(band(low.pts, low.across, web));
+    // Load lifter: sewn to the back just under the lid, and through a slide on top of the shoulder strap.
+    const [n, t] = [nrm[8], across[8].clone().cross(nrm[8])];
+    const on = pts[8].clone().addScaledVector(n, 0.92);
+    const lift = new THREE.CatmullRomCurve3([
+      V3(sx * 7.4, 49.8, sewnAt - 0.1), V3(sx * 7.3, 51.4, sewnAt - 0.35),
+      ...[[-3, 0.5], [-1.15, -0.08], [-0.62, 0.2], [-0.3, 0.5], [0.3, 0.5], [0.62, 0.2], [1.15, -0.08]].map(([a, o]) => on.clone().addScaledVector(t, a).addScaledVector(n, o)),
+      ...[10, 11, 12].map((k) => pts[k].clone().addScaledVector(nrm[k], 1)),
+    ], false, 'centripetal').getPoints(66);
+    g.add(band(lift, across[8], web, 2));
+    g.add(box(2.4, 1.6, 0.3, tack, sx * 7.4, 50.3, sewnAt - 0.12));
+    const slider = slide(hw);
+    slider.scale.x = 0.85;
+    g.add(lay(slider, on, t, n));
   }
 
   // Sternum strap, clipped shut between the shoulder straps.
@@ -228,10 +243,10 @@ export function buildPaddedHarness(pk, ck) {
   g.add(clip);
 
   // Carry handle.
-  const hp = bez(V3(-4.4, 49.4, back - 0.3), V3(-4.2, 59, back - 4), V3(4.2, 59, back - 4), V3(4.4, 49.4, back - 0.3), 26);
+  const hp = bez(V3(-4.4, 49, sewnAt), V3(-4.2, 59, back - 4), V3(4.2, 59, back - 4), V3(4.4, 49, sewnAt), 26);
   const hn = hp.map((p) => V3(p.x * 0.12, 0.4, -1).normalize());
   g.add(ribbon(hp, hn, acrossOf(hp, hn), PALS.webbing, 0, 0.28, web));
-  for (const x of [-4.4, 4.4]) g.add(box(2.6, 1.8, 0.3, tack, x, 49.7, back - 0.4));
+  for (const x of [-4.4, 4.4]) g.add(box(2.6, 1.8, 0.3, tack, x, 49.5, sewnAt - 0.25));
   g.scale.set((pk.dims.w / 30 + 1) / 2, Math.min(1.1, pk.dims.h / 60), 1);
   const all = new THREE.Group();
   all.add(g, buildHipBelt(pk, ck));

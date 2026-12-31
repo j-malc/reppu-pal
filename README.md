@@ -85,7 +85,7 @@ Plain JavaScript modules and [three.js](https://threejs.org/). All shapes and fa
 | `src/shapes.js`, `src/materials.js` | Building blocks: soft bodies, webbing, buckles; fabric and camouflage |
 | `src/cache.js` | Keeps the latest models, so nothing is made twice in a row |
 | `src/bodies.js`, `src/webbing.js` | The cloth shapes of packs and lids; webbing rows laid on them |
-| `src/packs.js`, `src/packharness.js`, `src/hipbelt.js`, `src/daypack.js` | Packs, shoulder straps, hip belts, and what only the Kahakka, Niukka and Hatka have |
+| `src/packs.js`, `src/packharness.js`, `src/strapends.js`, `src/hipbelt.js`, `src/daypack.js` | Packs, shoulder straps and how they fasten, hip belts, and what only the Kahakka, Niukka and Hatka have |
 | `src/duffel.js` | Duffel bags, open and closed |
 | `src/smallpacks.js`, `src/chestharness.js` | Hip and chest packs, also as pouches on other gear; the chest pack's harness |
 | `src/pouches.js`, `src/specialpouches.js`, `src/hookback.js` | Pouches; those built their own way; and those with hook on the back |
