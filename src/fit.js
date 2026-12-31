@@ -66,7 +66,7 @@ export function analyze(pk, lo) {
     for (let j = i + 1; j < items.length; j++) {
       const [a, b] = [items[i], items[j]];
       if (a.p.face !== b.p.face) {
-        if (a.g.loop) continue;
+        if (a.g.loop || b.g.loop) continue;
         if (crowded(pk, a.p, b.p)) {
           add('err', `${label(a)} and ${label(b)} use the same webbing.`, a, b);
           continue;
@@ -119,7 +119,7 @@ function tidy(out) {
 // What it takes to mount a loadout that isn't sold with the gear, for the packing list.
 export function needs(pk, lo) {
   const clip = lo.pouches.some((p) => clipsOn(POUCHES[p.type]));
-  return clip && !pk.gHooks ? [`${2 * strapHeights(pk).length} PALS-mount 25 mm female buckles, sold separately`] : [];
+  return clip && !pk.gHooks && !pk.looseBuckles ? [`${2 * strapHeights(pk).length} PALS-mount 25 mm female buckles, sold separately`] : [];
 }
 
 function beltChecks(pk, lo, items, label) {

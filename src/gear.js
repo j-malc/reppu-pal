@@ -24,7 +24,8 @@ export const COLORS = {
   brown:    { label: 'Brown',        swatch: '#8a6d42', pack: '#7e6b45', body: '#846f48', lid: '#7e6b45', web: '#68533c', loop: '#8d7b5f', cord: '#7a6048', hardware: '#978468' },
   m05:      { label: 'M05 woodland', swatch: '#5c5d34', pattern: 'm05', web: '#4d4f39', loop: '#4d4632', solid: '#645a3b', hardware: '#6e6350' },
   multicam: { label: 'Multicam',     swatch: '#a8976f', pattern: 'multicam', web: '#5a432b', loop: '#8e6f52', cord: '#6b4d36', solid: '#85683f', hardware: '#a07f5b' },
-  // Trinket pouches only.
+  // Hook-backed gear only.
+  white:    { label: 'White',        swatch: '#dddbd3', pack: '#d8d6ce', body: '#d8d6ce', lid: '#d8d6ce', web: '#2f2f31', hardware: '#19191b' },
   orange:   { label: 'Orange',       swatch: '#f26a21', pack: '#f0641e', body: '#f0641e', lid: '#f0641e', web: '#2f2f31', hardware: '#19191b' },
 };
 // What gear comes in, unless it has its own `colors`.
@@ -40,7 +41,7 @@ export const PATCHES = {
   mood_mad:     { maker: 'Varusteleka', name: 'Mood Patch: Mad', w: 13, h: 5, art: 'mad', bg: '#615e48', ink: '#151515', edge: '#8e8a62' },
 };
 
-export const FACE_NAMES = { corner_left: 'Front left corner', corner_right: 'Front right corner', lid_in: 'Inside the lid', door: 'Inside the zipped pouch', pals_left: 'Front left', pals_right: 'Front right', placard: 'Placard', flap: 'Groin flap', back: 'Back', hip_left: 'Left hip belt', hip_right: 'Right hip belt', bottom: 'Bottom', belt: 'Belt', front: 'Front', left: 'Left', right: 'Right', lid: 'Lid' };
+export const FACE_NAMES = { corner_left: 'Front left corner', corner_right: 'Front right corner', main: 'Main compartment', lid_in: 'Inside the lid', door: 'Inside the zipped pouch', pals_left: 'Front left', pals_right: 'Front right', placard: 'Placard', flap: 'Groin flap', back: 'Back', hip_left: 'Left hip belt', hip_right: 'Right hip belt', bottom: 'Bottom', belt: 'Belt', front: 'Front', left: 'Left', right: 'Right', lid: 'Lid' };
 
 // Face grids: `topY` is the height above the pack bottom of the top edge of the first webbing row.
 // On the lid (top of the fold-over flap) "up" points toward the hinge at the back, and `topY` is
@@ -354,6 +355,44 @@ Object.assign(PACKS, {
   },
 });
 
+// Packs that unzip around three sides, whose front then folds down on a hinge along its lower edge. `foot` is how high that
+// is, `zip` where the zip runs, from the middle of the pack toward its front, and `wall` the loop its back is lined with
+// inside, as width and height. What they can have open is a setting of the loadout, named in `opens`.
+PACKS.niukka_20.clam = { foot: 0, zip: 3.35 };
+PACKS.niukka_20.opens = { main: 'Main compartment' };
+Object.assign(PACKS, {
+  medic_18: {
+    name: 'Medic pack 18L',
+    print: ['pals'],
+    dims: { w: 25, h: 50, d: 15 },
+    volume: [18, 18],
+    weight: 1220,
+    style: 'medic',
+    clam: { foot: 13.4, zip: 2.9, wall: [23.4, 34.3] },
+    opens: { main: 'Main compartment' },
+    lid: { type: 'none' },
+    // Black in the middle with a cross in the pack's own color, between two strips of that.
+    loopField: { w: 15, h: 10, y: 42.9, cross: true, tag: true, through: 2.7, colors: { black: '#4a4a4d', green: '#66644a', m05: '#5d5f44', brown: '#97835f' } },
+    harness: { type: 'day', rise: 10, handle: false },
+    // Savotta says that the buckles on its front come off, so they can go on whatever is clipped there.
+    looseBuckles: true,
+    // A handle on each side, from this high to that.
+    sideHandles: [33.4, 22.6],
+    faces: {
+      front: { columns: 6, rows: 4, topY: 36.4, blocked: [] },
+      // The straps run between the first two of these rows, and between the fourth and fifth. Toward the front there is a bit
+      // more webbing, too short for a pouch.
+      left: { columns: 2, rows: 6, topY: 44.02, u0: -6.7, tail: 1.2, blocked: [], narrow: true },
+      right: { columns: 2, rows: 6, topY: 44.02, u0: -0.92, head: 1.2, tail: 0.4, blocked: [], narrow: true },
+    },
+    straps: compression(36.4, [0, 3], 9.8),
+    est: [
+      'Webbing heights (within 1 cm), strap, handle and zip positions are scaled from product photos',
+      'How its front lies when it is open is drawn from photos of it in use',
+    ],
+  },
+});
+
 // Heights on a Hatka's front, up from its bottom: the middles of its rows of webbing, and of its loop field.
 export const HATKA_ROWS = [31.3, 26.52, 11.28, 6.2];
 export const HATKA_LOOP = 33.3;
@@ -469,6 +508,7 @@ Object.assign(PACKS, {
 const strips = (n) => Array.from({ length: n }, (_, k) => [-13.5, 1.6 + 10.2 * k, 13.5, 6.6 + 10.2 * k]);
 const KEIKKA = {
   kind: 'duffel', colors: ['black', 'green', 'brown'], straps: [], tabs: [],
+  opens: { lid: 'Lid', door: 'Zipped pouch' },
   door: [[-15.5, 2.6, 15.5, 7.6], [-15.5, 12.6, 15.5, 17.6]],
 };
 const KEIKKA_EST = ['Loop strips, lid outline and handle positions are scaled from product photos'];
@@ -652,7 +692,7 @@ export const CARRIER_ADDONS = {
 };
 export const WAIST = { min: 65, max: 150 };
 
-export const STYLE_NAMES = { lidded: 'Lidded', zipped: 'Zipped', side: 'Side pouches', hip: 'Hip, chest and day packs', mag: 'Mag pouches', special: 'Small and special', trinket: 'Trinket pouches', organizer: 'Elastic organizers' };
+export const STYLE_NAMES = { lidded: 'Lidded', zipped: 'Zipped', side: 'Side pouches', hip: 'Hip, chest and day packs', mag: 'Mag pouches', special: 'Small and special', medical: 'Medical', trinket: 'Trinket pouches', organizer: 'Elastic organizers' };
 
 // A hip or chest pack hung on other gear. Its numbers are those in PACKS, where `of` is.
 function hung(of, more) {
@@ -1021,7 +1061,7 @@ export const POUCHES = {
   },
   sifak_horizontal: {
     name: 'S-IFAK pouch, horizontal',
-    style: 'special',
+    style: 'medical',
     dims: { w: 21, h: 10, d: 7 },
     footprint: [4, 2],
     palsTop: 0.5,
@@ -1030,10 +1070,36 @@ export const POUCHES = {
     weight: 85,
     est: ['volume'],
   },
+  sifak_vertical: {
+    name: 'S-IFAK pouch, vertical',
+    style: 'medical',
+    dims: { w: 10, h: 21, d: 7 },
+    footprint: [2, 3],
+    palsTop: 4.3,
+    backRows: [1, 3],
+    volume: 1.45,
+    weight: 80,
+    est: ['volume'],
+  },
+  tourniquet_pouch: {
+    name: 'Tourniquet pouch',
+    style: 'medical',
+    dims: { w: 5, h: 15, d: 4 },
+    footprint: [1, 2],
+    palsTop: 1.2,
+    backRows: [1, 3],
+    volume: 0.3,
+    weight: 65,
+    est: ['volume'],
+  },
   // Hook-backed gear sticks to loop instead of webbing. `hook` is the panel of hook on its back, and `loops` how
   // many big loops an organizer has.
   ...Object.fromEntries([[10, 15, 3.6, [7.5, 11.5], 37], [15, 20, 4.6, [11, 15.5], 64], [20, 30, 5.4, [15, 23], 90]].map(([w, h, d, hook, weight]) => [`trinket_${w}x${h}`, {
     name: `Trinket pouch ${w}x${h}`, style: 'trinket', mount: 'loop', dims: { w, h, d }, hook, weight, colors: ['black', 'green', 'orange'], est: ['d', 'hook'],
+  }])),
+  // Boxes with a clear front, and one strip of hook across their back.
+  ...Object.fromEntries([[25, 12, 110], [15, 15, 90]].map(([w, h, weight]) => [`med_organizer_${w}x${h}`, {
+    name: `Med organizer ${w}x${h}`, style: 'medical', mount: 'loop', dims: { w, h, d: 7 }, hook: [w - 2, 5], weight, colors: ['orange', 'white', 'black', 'green', 'brown'], est: ['hook'],
   }])),
   ...Object.fromEntries([[2, 11, 16], [3, 16, 22], [4, 20, 28]].map(([n, w, weight]) => [`organizer_x${n}`, {
     name: `Elastic organizer X${n}`, style: 'organizer', mount: 'loop', dims: { w, h: 5, d: 2.3 }, hook: [Math.round(42 * n + 16) / 10, 5], loops: n, weight, colors: ['black'], est: ['hook'],
@@ -1097,6 +1163,18 @@ export const DEFAULT_LOADOUTS = {
   kahakka_15: { pouches: [], packColor: 'green', patch: 'happy_green', lidRouting: 'under' },
   kahakka_25: { pouches: [], packColor: 'm05', patch: 'happy_green', lidRouting: 'under' },
   niukka_20: { pouches: [], packColor: 'brown', patch: 'happy_black', lidRouting: 'under' },
+  medic_18: {
+    pouches: [
+      { type: 'med_organizer_25x12', color: 'orange', face: 'main', col: 0, row: 0 },
+      { type: 'med_organizer_25x12', color: 'orange', face: 'main', col: 0, row: 12 },
+      { type: 'med_organizer_25x12', color: 'orange', face: 'main', col: 0, row: 24 },
+      { type: 'sifak_vertical', color: 'green', face: 'right', col: 0, row: 1 },
+      { type: 'tourniquet_pouch', color: 'green', face: 'left', col: 1, row: 1 },
+    ],
+    packColor: 'green',
+    patch: null,
+    main: true,
+  },
   hatka_12: { pouches: [], packColor: 'black', patch: 'happy_black' },
   jaakari_s: {
     pouches: [

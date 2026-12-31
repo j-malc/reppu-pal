@@ -18,6 +18,7 @@ export const LID_TOP_RISE = 0.3;
 
 export function faceFrame(pk, face) {
   if (pk.frames) return pk.frames[face];
+  if (pk.faces[face]?.frame) return pk.faces[face].frame;
   const { w, h, d } = pk.dims;
   const up = V(0, 1, 0);
   if (face === 'front') return makeFrame(V(1, 0, 0), up, V(0, 0, 1), d / 2, w, 0, h);
@@ -219,6 +220,8 @@ export function crowded(pk, a, b) {
 export const isBelt = (pk) => pk.kind === 'belt';
 export const isCarrier = (pk) => pk.kind === 'carrier';
 export const isDuffel = (pk) => pk.kind === 'duffel';
+// Packs whose front unzips and folds down.
+export const isClam = (pk) => !!pk.clam;
 // Hip packs and chest packs.
 export const isSmall = (pk) => pk.kind === 'hip' || pk.kind === 'chest';
 export const faceName = (pk, face) => pk.faceNames?.[face] ?? FACE_NAMES[face];
@@ -264,6 +267,7 @@ export function setUp(pk, lo) {
   if (isCarrier(pk)) return fitCarrier(pk, lo);
   if (isDuffel(pk)) return fitDuffel(pk, lo);
   if (isSmall(pk)) return fitSmall(pk, lo);
+  if (isClam(pk)) return fitClam(pk, lo);
   if (!isBelt(pk)) return pk;
   const size = pk.sizes[lo.size] ? lo.size : Object.keys(pk.sizes)[0];
   const pad = lo.pad in BELT_PADS ? lo.pad : 'none';
@@ -409,6 +413,58 @@ function fitDuffel(pk, lo) {
   Object.assign(out.faces[pouch.face], show('door', false));
   duffels.set(key, out);
   return out;
+}
+
+// ---------------------------------------------------------------- packs that unzip
+// Open, the front lies on the floor before the pack, and what is on its outside is out of sight under it. `when` and `shut` are
+// as on a duffel.
+const clams = new Map();
+function fitClam(pk, lo) {
+  const open = { main: lo.main === true };
+  // What is underneath holds the pack up off the floor.
+  const lift = open.main ? Math.max(0, ...(lo.pouches ?? []).filter((p) => p.face === 'bottom').map((p) => POUCHES[p.type].dims.d + POUCH_STANDOFF)) : 0;
+  const key = `${pk.name}|${open.main}|${lift}`;
+  if (clams.has(key)) return clams.get(key);
+  const { dims: { w, d }, clam: { foot, wall }, faces: { front, ...rest } } = pk;
+  const out = {
+    ...pk,
+    key,
+    open,
+    faces: { front: { ...front, when: ['main', false], shut: open.main }, ...rest },
+  };
+  // Its back wall inside. Things as wide as the compartment go right to its sides.
+  if (wall) out.faces.main = {
+    ...loopFace([-w / 2 - 0.02, foot + 0.4, w / 2 + 0.02, foot + 36.44], [[-wall[0] / 2, foot + 1, wall[0] / 2, foot + 1 + wall[1]]], { when: ['main', true], shut: !open.main, inside: true }),
+    frame: makeFrame(V(1, 0, 0), V(0, 1, 0), V(0, 0, 1), -d / 2 + 1.3, w, foot + 0.4, foot + 36.44),
+  };
+  if (open.main) out.front = unfold(pk, -lift);
+  clams.set(key, out);
+  return out;
+}
+// How the front lies when it is open: its outside, from the hinge on. Out over whatever is below that, then down until its
+// far end is on the floor. at(s) is a point `s` cm along it, as { y, z, a }, where `a` is how steeply it goes down there.
+function unfold({ dims: { h, d }, clam: { foot, zip } }, floor) {
+  const long = h - foot - 1.2;
+  const step = 0.5;
+  const shelf = d / 2 - zip;
+  const walk = (steep) => {
+    const line = [{ y: foot + 0.15, z: zip, a: 0 }];
+    for (let s = step; s < long + 4; s += step) {
+      const k = Math.min(1, Math.max(0, (s - shelf + 1.5) / 8));
+      const a = steep * k * k * (3 - 2 * k);
+      const { y, z } = line.at(-1);
+      line.push({ y: y - step * Math.sin(a), z: z + step * Math.cos(a), a });
+    }
+    return line;
+  };
+  const at = (line) => (s) => {
+    const k = Math.min(line.length - 2, Math.max(0, Math.floor(s / step)));
+    const [p, q, t] = [line[k], line[k + 1], s / step - k];
+    return { y: p.y + (q.y - p.y) * t, z: p.z + (q.z - p.z) * t, a: p.a + (q.a - p.a) * t };
+  };
+  let [low, high] = [0, 1.4];
+  for (let k = 0; k < 24; k++) { const m = (low + high) / 2; if (at(walk(m))(long).y > floor + 0.1) low = m; else high = m; }
+  return { long, at: at(walk(low)) };
 }
 
 // ---------------------------------------------------------------- hip and chest packs
@@ -704,7 +760,7 @@ function openPlace(pk, type, face, others) {
   return null;
 }
 
-const FACE_ORDER = { loop: ['lid_in', 'door', 'front', 'right'], small: ['hip_right', 'hip_left', 'pals_right', 'pals_left', 'right', 'left', 'bottom'], side: ['left', 'right', 'front'], other: ['front', 'left', 'right', 'corner_left', 'corner_right', 'hip_left', 'hip_right', 'lid', 'bottom'], carrier: ['placard', 'hip_left', 'hip_right', 'back', 'front', 'flap'] };
+const FACE_ORDER = { loop: ['main', 'lid_in', 'door', 'front', 'right'], small: ['hip_right', 'hip_left', 'pals_right', 'pals_left', 'right', 'left', 'bottom'], side: ['left', 'right', 'front'], other: ['front', 'left', 'right', 'corner_left', 'corner_right', 'hip_left', 'hip_right', 'lid', 'bottom'], carrier: ['placard', 'hip_left', 'hip_right', 'back', 'front', 'flap'] };
 
 // Best open spot for a new pouch over all faces (or just one), or null when nothing is free.
 export function bestSpot(pk, type, others, onlyFace = null) {
@@ -852,7 +908,12 @@ export function loadoutBox(pk, lo, hips = false) {
   }
   const top = pk.lid.type === 'flap' ? h + LID_TOP_RISE : pk.lid.top ?? h;
   const b = new THREE.Box3(V(-w / 2, 0, -d / 2), V(w / 2, top, d / 2 + 0.6));
-  for (const p of lo.pouches) if (hips || !pk.faces[p.face].hip) b.union(pouchBox(pk, p));
+  // Like a duffel's, its size leaves out what is open or inside.
+  for (const p of lo.pouches) {
+    const g = pk.faces[p.face];
+    if (hips ? !g.shut : !g.hip && !g.inside) b.union(pouchBox(pk, p));
+  }
+  if (hips && pk.front) for (const x of [-w / 2, w / 2]) { const { y, z } = pk.front.at(pk.front.long); b.expandByPoint(V(x, y, z)); }
   return b;
 }
 

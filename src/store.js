@@ -1,6 +1,6 @@
 // App state: the current pack, a loadout per pack, saved kits, undo history, and storage.
 import { BELT_PADS, CARRIER_ADDONS, COLORS, DEFAULT_LOADOUTS, HARNESSES, WAIST, PACKS, PATCHES, PLACARDS, POUCHES, colorsOf } from './gear.js';
-import { bestSpot, canLie, clampAnchor, clipsOn, crowded, isBelt, isCarrier, isDuffel, setUp, sticks, suits, takes } from './layout.js';
+import { bestSpot, canLie, clampAnchor, clipsOn, crowded, isBelt, isCarrier, setUp, sticks, suits, takes } from './layout.js';
 
 const STORAGE_KEY = 'reppu-pal:v1';
 // What it was called before; kits saved then are still picked up.
@@ -35,7 +35,8 @@ function wornSettings(pk, lo) {
     placard: has(PLACARDS, lo.placard) ? lo.placard : 'none',
     ...Object.fromEntries(Object.keys(CARRIER_ADDONS).map((k) => [k, yes(lo[k])])),
   };
-  if (isDuffel(pk)) return { lid: yes(lo.lid), door: yes(lo.door) };
+  // What is open on it.
+  if (pk.opens) return Object.fromEntries(Object.keys(pk.opens).map((k) => [k, yes(lo[k])]));
   if (pk.kind === 'hip') return { waist: waistIn(pk.waist, lo.waist) };
   if (!isBelt(pk)) return {};
   const harness = has(HARNESSES, lo.harness) ? lo.harness : 'none';
@@ -146,8 +147,8 @@ export function save() {
 // only being looked at, their own is what gets stored.
 let link = null;
 const content = (lo) => JSON.stringify(lo, (k, v) => {
-  // Looking inside a duffel is no change to it.
-  if (k === 'id' || k === 'lid' || k === 'door') return undefined;
+  // Looking inside something is no change to it.
+  if (k === 'id' || k === 'lid' || k === 'door' || k === 'main') return undefined;
   return v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort()) : v;
 });
 const showing = (what) => content(store.loadouts[link.packId]) === what;

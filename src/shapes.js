@@ -96,7 +96,8 @@ export class SoftBody {
     return pts;
   }
 
-  geometry(step = 1) {
+  // Without what lies further forward than `front`, if that is given.
+  geometry(step = 1, front = Infinity) {
     const K = 4;
     const { half, r } = this;
     const segs = half.map((k) => 2 * K + Math.max(2, Math.ceil((2 * (k - r)) / step)));
@@ -113,8 +114,12 @@ export class SoftBody {
       return -flat + (2 * flat * (i - K)) / (n - 2 * K);
     };
     const keys = [];
+    const most = front - this.center.z;
+    const kept = [];
     for (let i = 0; i < pos.count; i++) {
       const c = V3(remap(pos.getX(i), 0), remap(pos.getY(i), 1), remap(pos.getZ(i), 2));
+      kept.push(c.z < most);
+      c.z = Math.min(c.z, most);
       // An open lower edge is a hem, not a rounded corner: keep the underside out of its shading.
       const under = this.openBottom && nor.getY(i) < -0.5 ? 'under' : '';
       keys.push(`${c.x.toFixed(3)},${c.y.toFixed(3)},${c.z.toFixed(3)}${under}`);
@@ -131,6 +136,10 @@ export class SoftBody {
       pos.setXYZ(i, q.x + this.center.x, q.y + this.center.y, q.z + this.center.z);
     }
     geo.clearGroups();
+    if (kept.includes(false)) {
+      const all = Array.from(geo.index.array);
+      geo.setIndex(all.filter((_, k) => [0, 1, 2].some((j) => kept[all[k - (k % 3) + j]])));
+    }
     // Shared normals across the box's face borders, so rounded edges shade smoothly.
     geo.computeVertexNormals();
     const sum = new Map();
@@ -145,8 +154,8 @@ export class SoftBody {
     return geo;
   }
 
-  mesh(material, step) {
-    return mesh(this.geometry(step), material);
+  mesh(material, step, front) {
+    return mesh(this.geometry(step, front), material);
   }
 }
 
@@ -645,7 +654,10 @@ export function bake(group) {
     geo.setAttribute('uv', new THREE.BufferAttribute(join(U), 2));
     if (material.vertexColors) geo.setAttribute('color', new THREE.BufferAttribute(join(C), 3));
     geo.setIndex(I.flat());
-    out.add(mesh(geo, material));
+    const m = mesh(geo, material);
+    // Clear plastic lets the light through.
+    if (material.transparent) m.castShadow = false;
+    out.add(m);
   }
   return out;
 }

@@ -1,5 +1,5 @@
-// The small packs: Kahakka and Niukka. Shapes of their own that the bigger packs don't share, and
-// the frameless padded harness all three use. Units are cm, in pack coordinates.
+// The Kahakka and the Hatka. Shapes of their own that the bigger packs don't share, and the frameless padded harness of
+// the Kahakka, Niukka and Medic pack. Units are cm, in pack coordinates.
 import * as THREE from 'three';
 import { PALS, POUCHES } from './gear.js';
 import { clipsOn, pouchRect } from './layout.js';
@@ -15,11 +15,6 @@ const BACK = V3(0, 0, -1);
 const UP = V3(0, 1, 0);
 const DOWN = V3(0, -1, 0);
 const bez = (a, b, c, e, n) => Array.from({ length: n + 1 }, (_, k) => cubicAt(a, b, c, e, k / n));
-
-export function buildDayDetails(pk, ck, g) {
-  if (pk.style === 'niukka') niukka(pk, ck, g);
-  else kahakka(pk, ck, g);
-}
 
 // ---------------------------------------------------------------- Kahakka
 
@@ -133,7 +128,7 @@ export function holdStraps(pk, p, lo, g) {
   }
 }
 
-function kahakka(pk, ck, g) {
+export function buildKahakka(pk, ck, g) {
   const { w, d } = pk.dims;
   const h = pk.bodyH ?? pk.dims.h;
   const body = packBody(pk);
@@ -257,80 +252,6 @@ function foldTop(pk, ck, g, flap) {
   }
 }
 
-// ---------------------------------------------------------------- Niukka
-
-// One soft shape: the main bag, and in front of it a slimmer pocket whose top slopes back.
-export function niukkaBody(pk) {
-  const { w, h, d } = pk.dims;
-  return new SoftBody(w, h, d, {
-    r: 3.4, crown: [0.5, 0.7, 0.8], wrinkle: 0.28, seed: 9, center: [0, h / 2, 0],
-    warp: (q) => {
-      const up = Math.max(0, (q.y - h / 2 + 9) / 9);
-      const front = smooth((q.z - 3.6) / 1.3);
-      q.x *= 1 - 0.1 * up * up - 0.06 * front;
-      if (q.y > 0) q.y -= 2.1 * front * (q.y / (h / 2)) ** 3;
-      if (q.z > 0) q.z -= 2.4 * Math.max(0, (q.y - 7) / (h / 2 - 7)) ** 2 * (q.z / (d / 2));
-    },
-  });
-}
-
-function niukka(pk, ck, g) {
-  const { w, h } = pk.dims;
-  const body = packBody(pk);
-  const cloth = fabric(ck, 'body');
-  const web = fabric(ck, 'web');
-  const tack = fabric(ck, 'tack');
-  // Around the bag from one bottom corner over the top to the other, at a given depth.
-  const R = 5;
-  const side = h - R - 1;
-  const arc = (Math.PI / 2) * R;
-  const flat = w - 2 * R;
-  const run = 2 * side + 2 * arc + flat;
-  const hoop = (z) => (t) => {
-    const s = (t - 0.5) * run;
-    const a = Math.abs(s);
-    const sg = Math.sign(s) || 1;
-    let [x, y] = [a, h];
-    if (a > flat / 2) {
-      const q = Math.min((a - flat / 2) / R, Math.PI / 2);
-      x = flat / 2 + R * Math.sin(q);
-      y = h - R * (1 - Math.cos(q)) - Math.max(0, a - flat / 2 - arc);
-    }
-    // Pushed outward so the nearest surface is always the outside one.
-    return body.eval(V3(sg * x * 1.02, y + 0.3, z));
-  };
-  // Clamshell zip under its cover strip.
-  g.add(sewn(hoop(1.9), 2.4, 0, 0.3, cloth, 170));
-  g.add(sewn(hoop(3.35), 0.45, 0, 0.12, plain('#1b1b1a'), 170));
-  for (const z of [0.85, 2.7]) g.add(sewn(hoop(z), 0.12, 0.2, 0.34, tack, 170));
-
-  // Front pocket: the edge of its flap runs across the front right below the loop field. One row of stitches follows it,
-  // and another higher up goes on through the loop field.
-  const lf = pk.loopField;
-  const edge = lf.y - lf.h / 2 - 0.25;
-  const reach = w / 2 - 1.2;
-  const across = (a, b, y) => (t) => onFace(pk, 'front', lerp(a, b, t), y);
-  g.add(sewn(across(-reach, reach, edge + 0.2), 0.4, -0.05, 0.17, cloth, 50));
-  for (const s of [-1, 1]) for (const y of [edge + 0.65, edge + 0.25 + lf.through]) stitches(g, across(s * (lf.w / 2 + 0.3), s * reach, y), reach - lf.w / 2 - 0.3, 0, tack);
-
-  const hang = (x, y, z, reach) => {
-    const { p, n } = body.eval(V3(x, y, z));
-    const f = n.clone().addScaledVector(UP, -n.y).normalize();
-    zipPull(g, p.addScaledVector(f, 0.35), f, DOWN, ck, undefined, reach);
-  };
-  hang(-w / 2 - 1, 37.5, 3.6, 1);
-  hang(-w / 2 - 1, 34.8, 3.6, 0.8);
-  hang(w / 2 + 1, 37, 3.6, 1);
-  hang(-w / 2 + 1.4, edge - 0.1, 9, 0.9);
-
-  for (const sx of [-1, 1]) {
-    // Seam under the top panel, and the webbing loop hanging from it.
-    g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), 37.6, lerp(-7, 0.4, t))), 0.3, 0, 0.1, tack, 20));
-    g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), lerp(37.5, 31.8, t), -2.8)), PALS.webbing, (k) => 0.05 + 0.4 * Math.sin((k / 20) * Math.PI), (k) => 0.2 + 0.4 * Math.sin((k / 20) * Math.PI), web, 20));
-    g.add(sewn((t) => body.eval(V3(sx * (w / 2 + 1), 32.6 + 0.18 * t, -2.8)), 2.4, 0.1, 0.3, tack, 1));
-  }
-}
-
 // ---------------------------------------------------------------- Hatka
 
 // The bag as it rides on bigger packs, with what shows when it doesn't: the compartment on its back and its
@@ -416,7 +337,8 @@ export function buildDayHarness(pk, ck) {
   const foam = fabric(ck, 'pad');
   const steel = plain('#303236', 0.4);
 
-  g.add(new SoftBody(w - 2.4, h - 3.6, 2.2, { r: 0.9, crown: [0.2, 0.3, 0.6], wrinkle: 0.2, seed: 4, center: [0, (h - 3.6) / 2 + 0.7, back - 0.6] }).mesh(pk.harness.blackBack ? foam : pk.harness.plainBack ? fabric(ck, 'solid') : cloth, 1));
+  const foot = pk.clam?.foot ?? 0;
+  g.add(new SoftBody(w - 2.4, h - foot - 3.6, 2.2, { r: 0.9, crown: [0.2, 0.3, 0.6], wrinkle: 0.2, seed: 4, center: [0, foot + (h - foot - 3.6) / 2 + 0.7, back - 0.6] }).mesh(pk.harness.blackBack ? foam : pk.harness.plainBack ? fabric(ck, 'solid') : cloth, 1));
 
   for (const sx of [-1, 1]) {
     const pts = bez(V3(sx * 6.8, h + 0.4, back - 1.6), V3(sx * 6.9, h + 5.6, back - 9), V3(sx * 9.6, h - 8, back - 19.5), V3(sx * 12.6, h * 0.4, back - 10.4), 34);
@@ -460,9 +382,9 @@ export function buildDayHarness(pk, ck) {
     const lock = lockAt(line, nrm.at(-1));
     g.add(lay(strapLock(hw), lock.mid, lock.rise, lock.away));
     const body = packBody(pk);
-    // Clear of a hip belt.
-    const rise = pk.harness.webBelt ? 4 : 0;
-    const [top, bottom] = [8.4 + rise, 1.8 + rise].map((y) => body.eval(V3((sx * w) / 2, y, back + 1.4)).p);
+    // Clear of a hip belt, or on the bag above another.
+    const rise = pk.harness.rise ?? (pk.harness.webBelt ? 4 : 0);
+    const [top, bottom] = [8.4 + rise, Math.max(foot + 1.6, 1.8 + rise)].map((y) => body.eval(V3((sx * w) / 2, y, back + 1.4)).p);
     const out = V3(sx * 0.86, 0, -0.5);
     const up = V3(0, 0.7, -0.72);
     up.addScaledVector(out, -up.dot(out)).normalize();
@@ -494,12 +416,13 @@ export function buildDayHarness(pk, ck) {
   clip.position.set(0, at.y - 0.3, at.z - 1.4);
   g.add(clip);
 
+  if (pk.harness.webBelt) g.add(buildHipBelt(pk, ck));
+  if (pk.harness.handle === false) return g;
+
   // Carry handle.
   const hp = bez(V3(-4.2, h - 1.8, back - 0.5), V3(-4.2, h + 7, back - 2.4), V3(4.2, h + 7, back - 2.4), V3(4.2, h - 1.8, back - 0.5), 28);
   const hn = hp.map((p) => V3(p.x * 0.14, 0.3, -1).normalize());
   g.add(ribbon(hp, hn, acrossOf(hp, hn), PALS.webbing, 0, 0.26, web));
   for (const x of [-4.2, 4.2]) g.add(box(2.4, 1.4, 0.25, tack, x, h - 1.6, back - 0.75));
-
-  if (pk.harness.webBelt) g.add(buildHipBelt(pk, ck));
   return g;
 }

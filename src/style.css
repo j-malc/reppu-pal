@@ -81,7 +81,7 @@ button:disabled { opacity: .35; cursor: default; }
 #routing, .segmented.full { display: flex; }
 #routing button, .segmented.full button { flex: 1; }
 #app:not([data-kind=pack], [data-kind=duffel]) .pack-only, #app:not([data-kind=belt]) .belt-only, #app:not([data-kind=carrier]) .carrier-only,
-#app:not([data-kind=duffel]) .duffel-only, #app:is([data-kind=pack], [data-kind=duffel], [data-kind=chest]) .worn-only, #app[data-kind=belt] .patched { display: none; }
+#app:is([data-kind=pack], [data-kind=duffel], [data-kind=chest]) .worn-only, #app[data-kind=belt] .patched { display: none; }
 .checks label { display: flex; align-items: center; gap: 12px; min-height: var(--tap); cursor: pointer; }
 .checks input { width: 20px; height: 20px; margin: 0; accent-color: var(--bone); }
 .waist { display: flex; align-items: center; gap: 14px; }

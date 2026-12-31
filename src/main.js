@@ -1,6 +1,6 @@
 // Wires state, the 3D stage and the panels together. Every edit goes through `actions`.
 import { DEFAULT_LOADOUTS, HARNESSES, POUCHES } from './gear.js';
-import { bestSpot, clampAnchor, clipsOn, crowded, isBelt, isCarrier, isDuffel, mirrorSpot, pocketSpots, stepAnchor, sticks, takes, turnedSpot } from './layout.js';
+import { bestSpot, clampAnchor, clipsOn, crowded, isBelt, isCarrier, mirrorSpot, pocketSpots, stepAnchor, sticks, takes, turnedSpot } from './layout.js';
 import { keepOwn, loadout, newColor, newId, openKit, openLink, pack, record, redo, sanitize, save, saveKit, store, undo, viewingLink } from './store.js';
 import { fromHash, toHash } from './share.js';
 import { createStage } from './stage.js';
@@ -33,12 +33,12 @@ function commit(act) {
 }
 // Makes a change that can alter the outline of what is shown, and fits the view to it if it did.
 function reshape(change) {
-  const outline = () => { const { lid, door, flap } = loadout(); return [store.packId, lid, door, flap].join(); };
+  const outline = () => { const { lid, door, main, flap } = loadout(); return [store.packId, lid, door, main, flap].join(); };
   const before = outline();
   change();
   if (outline() !== before) stage.setView('three');
 }
-// Opens a duffel's lid or pouch, or closes the pouch, so that something on it can be seen.
+// Opens or closes what something is in or on, so that it can be seen.
 function uncover(p) {
   const { when, shut } = pack().faces[p.face];
   if (shut) loadout()[when[0]] = when[1];
@@ -209,7 +209,7 @@ const actions = {
     loadout().packColor = c;
     commit();
   },
-  // Size, waist, pad or placard, or what is open on a duffel. Pouches keep their place around the back when a belt changes, and
+  // Size, waist, pad or placard, or what is open. Pouches keep their place around the back when a belt changes, and
   // around the front on a plate carrier.
   // `live` is a slider still moving: shown at once, recorded for undo when it stops.
   setWorn(change, live = false) {
@@ -233,7 +233,7 @@ const actions = {
     if (!isBelt(pack())) {
       if (live) draw();
       else commit();
-      if (isDuffel(pack())) stage.setView('three');
+      if (pack().opens) stage.setView('three');
       return;
     }
     const { colors } = HARNESSES[lo.harness];
@@ -317,7 +317,7 @@ const stage = start(document.getElementById('viewport'), {
   store,
   selected: () => selectedId,
   select,
-  // The lid or the pouch of a duffel: tapped, or `on` or off along the way of a drag, which is recorded at its end.
+  // The lid or the pouch of a duffel, or the front of a pack: tapped, or `on` or off along the way of a drag, which is recorded at its end.
   open(part, on) {
     if (on === undefined) actions.setWorn({ [part]: !loadout()[part] });
     else loadout()[part] = on;

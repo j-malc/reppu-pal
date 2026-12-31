@@ -1,7 +1,7 @@
 // The cloth shapes of packs and lids, and finding points on them. Everything else is laid on these. Units are cm.
 import { SoftBody, V3, lerp } from './shapes.js';
 import { LID_TOP_RISE, faceFrame, facePoint, lidBottom } from './layout.js';
-import { niukkaBody } from './daypack.js';
+import { clamBody } from './clamshell.js';
 import { hatkaBody } from './pouches.js';
 
 const bodies = new Map();
@@ -10,7 +10,7 @@ export function packBody(pk) {
   if (bodies.has(pk) === false) {
     const { w, d } = pk.dims;
     const h = pk.bodyH ?? pk.dims.h;
-    if (pk.style === 'niukka') return bodies.set(pk, niukkaBody(pk)).get(pk);
+    if (pk.clam) return bodies.set(pk, clamBody(pk)).get(pk);
     if (pk.style === 'hatka') return bodies.set(pk, hatkaBody(pk.dims.h, -d / 2)).get(pk);
     const flap = pk.lid.type === 'flap';
     bodies.set(pk, new SoftBody(w, h, d, {

@@ -4,6 +4,7 @@ import { PALS, POUCHES } from './gear.js';
 import { fabric, plain, webbingFor } from './materials.js';
 import { V3, bake, gHook, lerp, ribbon, srBuckle } from './shapes.js';
 import { POUCH_STANDOFF, clipsOn, faceFrame, facePoint, lidBottom, outsidePocket, pouchPose, pouchRect, rowTop, strapHeights } from './layout.js';
+import { sideHandles } from './clamshell.js';
 import { sidePocket, stuffed } from './daypack.js';
 import { UP } from './webbing.js';
 import { lidFront, onFace, packBody } from './bodies.js';
@@ -512,6 +513,8 @@ function buildCompressionStrap(pk, lo, s) {
 
 export function buildStraps(pk, lo) {
   const g = new THREE.Group();
-  for (const s of pk.straps) g.add(s.type === 'lid' ? buildLidStrap(pk, lo, s) : buildCompressionStrap(pk, lo, s));
+  sideHandles(pk, lo, g);
+  // With the front folded down they are undone, and tucked away behind the back pad.
+  if (!pk.open?.main) for (const s of pk.straps) g.add(s.type === 'lid' ? buildLidStrap(pk, lo, s) : buildCompressionStrap(pk, lo, s));
   return bake(g);
 }

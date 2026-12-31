@@ -63,7 +63,7 @@ def keyboard(t):
     t.ok('deleting a kit keeps the focus in the list', page.locator('#kit-list li').count() == 1 and inside('#kit-list'))
     page.keyboard.press('Escape')
     t.ok('Escape closes it and gives the focus back', inside('#kits-btn'))
-    for pack in ['jaakari_l', 'keikka_50', 'kukkaro', 'varjelus']:
+    for pack in ['jaakari_l', 'medic_18', 'keikka_50', 'kukkaro', 'varjelus']:
         choose(page, pack)
         page.locator('.card:not([hidden])').first.click()
         t.none(f'{pack}: every control has a name', page.evaluate(NAMELESS))
@@ -106,6 +106,9 @@ def fingers(t):
         page.tap('#tabs [data-tab=loadout]')
         page.tap('#pouch-list button')
         look('bag, something picked')
+        choose(page, 'medic_18')
+        page.tap('#tabs [data-tab=pack]')
+        look('pack that opens')
         page.tap('#kits-btn')
         page.fill('#kit-name', 'A')
         page.keyboard.press('Enter')

@@ -9,6 +9,7 @@ import { flattenBack, ownSpan, strapColumns } from './mount.js';
 import { BACK, UP, overTop, palsRow } from './webbing.js';
 import { SPECIAL, liddedMag, openMag } from './specialpouches.js';
 import { organizer, trinketPouch } from './hookback.js';
+import { MEDICAL, medOrganizer } from './medical.js';
 import { buildSmallPouch, onEnd } from './smallpacks.js';
 
 const pouchBodies = new Map();
@@ -145,11 +146,10 @@ function zipCover(g, body, w, r, zip, fold, drop, ck) {
 
 // One zipper pull: a ring on the slider, a long painted tab, and a doubled length of braided cord
 // threaded through the tab and tied off in a knot. `lift(x)` raises it at x cm along.
-export function zipPull(g, a, n, down, ck, lift = () => 0, reach = 1) {
+export function zipPull(g, a, n, down, ck, lift = () => 0, reach = 1, braid = fabric(ck, 'cord')) {
   const across = n.clone().cross(down).normalize();
   const at = (along, side, off) => a.clone().addScaledVector(down, along).addScaledVector(across, side).addScaledVector(n, off + lift(along));
   const paint = fabric(ck, 'zipper');
-  const braid = fabric(ck, 'cord');
   const loop = (x0, x1, half, off0, off1, radius) => {
     const pts = [];
     for (let k = 0; k <= 8; k++) { const q = (k / 8) * Math.PI; pts.push(at(x0 - half * Math.sin(q), half * Math.cos(q), off0)); }
@@ -190,7 +190,9 @@ export function zipPulls(g, path, at, end, ck, down = V3(0, -1, 0)) {
 
 function makePouch(type, ck, strapMax, lie) {
   const def = { ...POUCHES[type], strapMax };
-  if (SPECIAL[type]) return SPECIAL[type](def, ck);
+  const own = SPECIAL[type] ?? MEDICAL[type];
+  if (own) return own(def, ck);
+  if (def.style === 'medical') return medOrganizer(def, ck);
   if (def.style === 'trinket') return trinketPouch(def, ck, lie);
   if (def.style === 'organizer') return organizer(def, ck);
   if (def.of) return buildSmallPouch(def, ck);

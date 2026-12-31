@@ -1,4 +1,4 @@
-// Pouches with a construction of their own: magazine, tool, dump, medical, Askare and Hatka. Units are cm.
+// Pouches with a construction of their own: magazine, tool, dump, Askare and Hatka. Units are cm.
 import * as THREE from 'three';
 import { HATKA_LOOP, HATKA_ROWS, PALS } from './gear.js';
 import { UV_SPAN, fabric, plain } from './materials.js';
@@ -598,36 +598,6 @@ export const SPECIAL = {
     const g = new THREE.Group();
     const c = cup(g, def.dims, { r: 3.6, wrinkle: 0.5, seed: 9 }, ck);
     c.collar(1.4);
-    backStraps(g, def, ck);
-    return g;
-  },
-
-  // Sideways tube, elastic-gathered at both ends, with a loop strip and stitched cross on the front.
-  sifak_horizontal(def, ck) {
-    const { w, h, d } = def.dims;
-    const g = new THREE.Group();
-    const body = pouchBody('sifak_horizontal');
-    g.add(body.mesh(fabric(ck, 'body'), 0.7));
-    const front = (x, y) => body.eval(V3(x, y, d));
-    g.add(panel(front, 0, -h / 2, w - 4.6, 4.2, 0.2, fabric(ck, 'loop')));
-    g.add(panel(front, 0, -h / 2, 4.6, 4.2, 0.32, plain('#17181a', 0.95)));
-    const c = fabric(ck, 'body');
-    g.add(panel(front, 0, -h / 2, 3.2, 1.1, 0.42, c), panel(front, 0, -h / 2, 1.1, 3.2, 0.43, c));
-    // Dark elastic hems at the open ends, with a cord lock on each.
-    const hem = plain('#2b2b29', 0.7);
-    for (const sx of [-1, 1]) {
-      const ring = (t) => {
-        const a = t * Math.PI * 2;
-        const k = 1 / Math.max(Math.abs(Math.cos(a)), Math.abs(Math.sin(a)));
-        return body.eval(V3(sx * (w / 2 - 1.7), -h / 2 + Math.sin(a) * k * (h / 2), d / 2 + Math.cos(a) * k * (d / 2)));
-      };
-      g.add(sewn(ring, 1.5, -0.1, 0.16, hem, 60));
-      // The lock sits on the hem, its cord looping out of the end and back down over the edge.
-      const { p } = body.eval(V3(sx * (w / 2 - 1.7), 0, d * 0.55));
-      g.add(box(1.2, 0.75, 0.85, plain('#4b4a42', 0.5), p.x, p.y + 0.45, p.z));
-      g.add(cord([p.clone().add(V3(sx * 0.4, 0.45, 0)), p.clone().add(V3(sx * 1.3, 0.6, 0.15)), p.clone().add(V3(sx * 2, 0.1, 0.4)), p.clone().add(V3(sx * 2.1, -0.9, 0.5))], 0.12, plain('#1b1b1a'), false, 18));
-      g.add(cord([p.clone().add(V3(-sx * 0.4, 0.45, 0)), p.clone().add(V3(-sx * 1.1, 0.35, 0)), p.clone().add(V3(-sx * 1.5, 0.05, 0))], 0.12, plain('#1b1b1a'), false, 10));
-    }
     backStraps(g, def, ck);
     return g;
   },

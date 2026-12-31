@@ -5,10 +5,11 @@
 // escape the underscores in gear.js ids, so those travel as dashes. What is packed in a pouch is the
 // owner's business and stays out. The number is that of the webbing counts it goes by: see recount() in store.js.
 import { PACKS } from './gear.js';
-import { isBelt, isCarrier, isDuffel, isSmall } from './layout.js';
+import { isBelt, isCarrier, isClam, isDuffel, isSmall } from './layout.js';
 import { GRID, recount, sanitize } from './store.js';
 
 const PACK = ['packColor', 'lidRouting', 'patch'];
+const CLAM = [...PACK, 'main'];
 const BELT = ['packColor', 'size', 'waist', 'pad', 'padColor', 'harness', 'harnessColor'];
 const CARRIER = ['packColor', 'waist', 'placard', 'patch', 'sides', 'flap', 'pads'];
 const DUFFEL = ['packColor', 'patch', 'lid', 'door'];
@@ -18,7 +19,7 @@ const LONGEST = 8000;
 
 const settings = (packId) => {
   const pk = PACKS[packId];
-  return isBelt(pk) ? BELT : isCarrier(pk) ? CARRIER : isDuffel(pk) ? DUFFEL : isSmall(pk) ? SMALL : PACK;
+  return isBelt(pk) ? BELT : isCarrier(pk) ? CARRIER : isDuffel(pk) ? DUFFEL : isSmall(pk) ? SMALL : isClam(pk) ? CLAM : PACK;
 };
 const read = (keys, values) => Object.fromEntries(keys.map((k, i) => [k, values[i]]));
 

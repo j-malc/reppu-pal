@@ -1,6 +1,6 @@
 // Panels, shelf, toolbar and dialogs. Reads state and calls `actions`; never edits state itself.
 import { BELT_PADS, CARRIER_ADDONS, COLORS, HARNESSES, PACKS, PATCHES, PLACARDS, POUCHES, STYLE_NAMES, WAIST, colorsOf } from './gear.js';
-import { bestSpot, canLie, clipsOn, faceName, isBelt, isCarrier, isDuffel, mirrorSpot, outsidePocket, patchCovered, pocketSpots, pouchRect, sticks, suits, waistPlace } from './layout.js';
+import { bestSpot, canLie, clipsOn, faceName, isBelt, isCarrier, mirrorSpot, outsidePocket, patchCovered, pocketSpots, pouchRect, sticks, suits, waistPlace } from './layout.js';
 import { analyze, needs, totals } from './fit.js';
 import { patchTexture } from './patches.js';
 import { canRedo, canUndo, loadout, newColor, pack, store } from './store.js';
@@ -15,8 +15,8 @@ const GUESSED = {
   hook: (def) => `${def.hook.join(' × ')} cm of hook on its back`,
   volume: (def) => `${def.volume} L, from its size`,
 };
-// What opens on a duffel bag.
-const OPENS = [['lid', 'Lid'], ['door', 'Zipped pouch']];
+// Everything that opens on some bag or pack.
+const OPENS = Object.entries(Object.assign({}, ...Object.values(PACKS).map((p) => p.opens)));
 // A color in running text. The camouflages have names.
 const shade = (c) => (COLORS[c].pattern ? COLORS[c].label : COLORS[c].label.toLowerCase());
 const range = ([a, b]) => (a === b ? fmt(a) : `${fmt(a)}\u2013${fmt(b)}`);
@@ -138,11 +138,11 @@ export function createUI(actions, thumbnail) {
       const cards = el('div', { className: 'cards' });
       for (const [type, def] of Object.entries(POUCHES)) {
         if (def.style !== style) continue;
-        const short = def.name.replace(/^(Lidded|Zipped) GP |^Side pouch |^Trinket pouch |^Elastic organizer /, '');
+        const short = def.name.replace(/^(Lidded|Zipped) GP |^Side pouch |^Trinket pouch |^Elastic organizer |^Med organizer /, '');
         const guessed = def.est.includes('volume');
         const card = el('button', { type: 'button', className: 'card', title: `Add ${def.name}`, dataset: { type }, aria: { label: `Add ${def.name}${def.volume ? `, ${guessed ? 'about ' : ''}${def.volume} litres` : ''}` } },
           el('span', { className: 'thumb' }, el('img', { alt: '', draggable: false })),
-          el('b', {}, short.replace(/^(\d+)x(\d+)$/, '$1 × $2').replace(/ (hip|chest) pack/, '').replace('Trifold ', '').replace(' pouch, horizontal', '').replace('mag pouch', 'mag').replace(/^(Horizontal|Vertical) pouch/, '$1')),
+          el('b', {}, short.replace(/^(\d+)x(\d+)$/, '$1 × $2').replace(/ (hip|chest) pack/, '').replace('Trifold ', '').replace(' pouch, ', ', ').replace('mag pouch', 'mag').replace(/^(Horizontal|Vertical) pouch/, '$1')),
           def.volume && !/\dL/.test(def.name) ? el('small', {}, `${guessed ? '~' : ''}${def.volume} L`) : null);
         wireCard(card, type);
         cards.append(card);
@@ -299,7 +299,11 @@ export function createUI(actions, thumbnail) {
 
     // Pack
     $('pack-tab').textContent = { belt: 'Belt', carrier: 'Carrier', duffel: 'Bag' }[pk.kind] ?? 'Pack';
-    if (isDuffel(pk)) for (const k of OPENS) $(`open-${k[0]}`).checked = lo[k[0]];
+    $('opening').hidden = !pk.opens;
+    for (const [k] of OPENS) {
+      $(`open-${k}`).checked = !!lo[k];
+      $(`open-${k}`).parentElement.hidden = !(k in (pk.opens ?? {}));
+    }
     if (lo.waist) {
       Object.assign($('waist'), pk.waistRange ?? WAIST);
       for (const id of ['waist', 'waist-num']) { if (document.activeElement !== $(id) || id === 'waist') $(id).value = lo.waist; }

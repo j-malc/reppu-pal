@@ -203,7 +203,8 @@ export function strapColumns({ footprint: [fw] }) {
   return cols.map((c) => (c - (fw - 1) / 2) * PALS.colPitch);
 }
 // Width of the webbing rows on a pouch's back, from seam to seam where there is room.
-export const ownSpan = (def) => (def.dims.w < 6 && def.style === 'special' ? def.dims.w - 0.7 : def.style === 'special' ? Math.min(def.dims.w - 4.4, Math.max(8, def.footprint[0] * PALS.colPitch)) : def.dims.w - (def.style === 'mag' ? 1.7 : 2.2));
+const FLAT_BACKED = new Set(['special', 'medical']);
+export const ownSpan = (def) => (def.dims.w < 6 && FLAT_BACKED.has(def.style) ? def.dims.w - 0.7 : FLAT_BACKED.has(def.style) ? Math.min(def.dims.w - 4.4, Math.max(8, def.footprint[0] * PALS.colPitch)) : def.dims.w - (def.style === 'mag' ? 1.7 : 2.2));
 
 // The pouch's straps: down behind each host row, out over each of its own.
 export function weave(def, ck, s) {

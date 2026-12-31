@@ -12,12 +12,14 @@ import { smallSurface } from './smallpacks.js';
 import { buildPouch } from './pouches.js';
 import { packing } from './hookback.js';
 import { holdStraps, stuffPocket } from './daypack.js';
+import { wallSurface, within } from './clamshell.js';
 
 // The surface a pouch lies on, at face coordinates (u, y).
 export function hostSurface(pk, face) {
   if (isCarrier(pk)) return carrierSurface(pk, face);
   if (isDuffel(pk)) return duffelSurface(pk, face);
   if (isSmall(pk)) return smallSurface(pk, face);
+  if (face === 'main') return wallSurface(pk);
   if (face !== 'lid') return (u, y) => onFace(pk, face, u, y);
   const s = flapSurface(pk);
   return (u, y) => s.at(s.zToB(-y), u);
@@ -36,6 +38,7 @@ function strapsBehind(pk, p, lo) {
 
 export function seatOf(pk, p, lo) {
   if (isBelt(pk) || pk.faces[p.face]?.hip) return seat(pk, p);
+  if (p.face === 'main') return within(pk, p, stick(pk, p, hostSurface(pk, p.face)));
   if (pk.faces[p.face].loop) return stick(pk, p, hostSurface(pk, p.face));
   return seat(pk, p, hostSurface(pk, p.face), pk.frames ? 0.8 : p.face === 'lid' ? 0.7 : packBody(pk).r * 0.8, strapsBehind(pk, p, lo));
 }

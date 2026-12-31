@@ -42,7 +42,7 @@ const clear = ([u, y], x, z) => smooth((Math.hypot(Math.max(0, Math.abs(x - u) -
 // Adds which way a surface faces to its points. x runs right and y up, as seen from outside.
 const facing = (at, e = 0.3) => (x, y) => ({ p: at(x, y), n: at(x + e, y).sub(at(x - e, y)).cross(at(x, y + e).sub(at(x, y - e))).normalize() });
 // Cloth over at(a, b), for a and b from 0 to 1. Its weave goes by the distance between the points, however they are spaced.
-function cut(at, nx, ny, material) {
+export function cut(at, nx, ny, material) {
   const m = sheet((a, b) => ({ p: at(a, b), n: UP }), nx, ny, 0, material);
   if (!material.userData.cloth) return m;
   const { position, uv } = m.geometry.attributes;
@@ -54,7 +54,7 @@ function cut(at, nx, ny, material) {
 }
 
 // A flat piece `w` wide and `l` long: square where it is sewn on, at y = 0, and with rounded corners at its free end.
-function piece(w, l, r) {
+export function piece(w, l, r) {
   const arc = QUARTER * r;
   const over = w - 2 * r;
   const run = 2 * (l - r + arc) + over;
@@ -325,7 +325,7 @@ function thread(on, length, material, lift = 0.04, half = 0.045) {
 
 // Webbing along a smooth curve through `points`, each { p, n, wide }: `n` is which way its outer side faces there, and `wide` how much of
 // its width is left where it is folded, which makes it thicker.
-function strap(points, width, material, thick = 0.18) {
+export function strap(points, width, material, thick = 0.18) {
   const curve = new THREE.CatmullRomCurve3(points.map((e) => e.p), false, 'centripetal');
   const fine = Math.round(curve.getLength() / 0.12);
   const [pts, nrm, bands, dirs, wides] = [[], [], [], [], []];
@@ -400,7 +400,7 @@ const link = (at, y0, y1, w, radius, material) => {
 };
 
 // Turns a flat part so that its own y runs along `y` and its front faces `z`, and puts it at p.
-function lay(part, p, y, z) {
+export function lay(part, p, y, z) {
   const x = y.clone().cross(z).normalize();
   part.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y.clone().normalize(), x.clone().cross(y).normalize()));
   part.position.copy(p);

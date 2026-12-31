@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PALS, POUCHES } from './gear.js';
 import { buildMounted, buildPack, buildPatch, buildPouch, buildStraps } from './models.js';
-import { BELT_Y, POUCH_STANDOFF, beltFrame, bestSpot, cellKey, cells, clampAnchor, clipsOn, faceFrame, facePoint, freePlaces, gridU0, hasCell, hipFrame, isBelt, isCarrier, isDuffel, isSmall, lies, loadoutBox, nearestPlace, nearestRow, patchShows, pouchPose, pouchRect, rowTop, takes } from './layout.js';
+import { BELT_Y, POUCH_STANDOFF, beltFrame, bestSpot, cellKey, cells, clampAnchor, clipsOn, faceFrame, facePoint, freePlaces, gridU0, hasCell, hipFrame, isBelt, isCarrier, isClam, isDuffel, isSmall, lies, loadoutBox, nearestPlace, nearestRow, patchShows, pouchPose, pouchRect, rowTop, takes } from './layout.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const HIGHLIGHT = '#e8b04a';
@@ -39,10 +39,13 @@ const CHEST_VIEWS = { ...HIP_VIEWS, three: [0.36, 0.3, 0.95] };
 const OPEN_VIEWS = { ...VIEWS, three: [1, 0.74, 0.6], right: [1, 0.3, 0.05], front: [0.12, 0.26, 1] };
 // The same where the pouch is on the long side.
 const OPEN_FRONT_VIEWS = { ...OPEN_VIEWS, three: [0.7, 0.72, 0.95], front: [0.12, 0.5, 1] };
+// Down onto the front of a pack that is folded open, and into the pack behind it.
+const UNZIPPED_VIEWS = { ...VIEWS, three: [0.62, 0.62, 0.95], front: [0, 0.55, 1] };
 function viewsOf(pk) {
   if (isBelt(pk)) return BELT_VIEWS;
   if (isCarrier(pk)) return CARRIER_VIEWS;
   if (isSmall(pk)) return pk.kind === 'hip' ? HIP_VIEWS : CHEST_VIEWS;
+  if (pk.open?.main) return UNZIPPED_VIEWS;
   if (!pk.open?.lid && !pk.open?.door) return VIEWS;
   return pk.pouch.face === 'front' ? OPEN_FRONT_VIEWS : OPEN_VIEWS;
 }
@@ -84,7 +87,7 @@ export function createStage(viewport, hooks) {
   sun.shadow.normalBias = 0.12;
   sun.shadow.radius = 5;
   Object.assign(sun.shadow.camera, { left: -65, right: 65, top: 90, bottom: -50, near: 40, far: 300 });
-  // An open duffel throws a longer shadow than anything else.
+  // An open duffel or pack throws a longer shadow than anything else.
   function reachShadow(far) {
     const c = sun.shadow.camera;
     if (c.top === (far ? 130 : 90)) return;
@@ -141,7 +144,7 @@ export function createStage(viewport, hooks) {
     const lo = hooks.loadout();
     // Packs with webbing underneath can be looked at from below.
     controls.maxPolarAngle = Math.PI * (pk.faces.bottom ? 0.95 : 0.56);
-    reachShadow(isDuffel(pk));
+    reachShadow(isDuffel(pk) || !!pk.open?.main);
     const { body, harness } = buildPack(pk, lo);
     root.add(body, harness);
     canvas.setAttribute('aria-label', `3D view of the ${pk.name}`);
@@ -169,6 +172,7 @@ export function createStage(viewport, hooks) {
     // Only what is near the floor darkens it.
     const low = loadoutBox(pk, { pouches: lo.pouches.filter((p) => (p.face === 'bottom' || pouchRect(pk, p).y0 - box.min.y < 8) && p.face !== 'lid' && !pk.faces[p.face].hip && !pk.faces[p.face].loop) });
     if (pk.open?.door) { const { door } = pk.frames; low.expandByPoint(facePoint(door, door.mid, door.yMin, 0).setY(0)); }
+    if (pk.front) low.expandByPoint(V(0, 0, pk.front.at(pk.front.long).z));
     const size = low.getSize(V(0, 0, 0));
     // A pouch on the hip belt can hold the pack up off the floor, and its shadow softens with the gap.
     if (!isBelt(pk)) contact.material.opacity = Math.max(0.3, 1 - (low.min.y - box.min.y) / 16);
@@ -447,7 +451,7 @@ export function createStage(viewport, hooks) {
       return;
     }
     if (pk.faces[face].corner) { if (n.dot(dir) < 0.18) setView(pk.faces[face].corner.side > 0 ? 'three' : 'left'); return; }
-    if (n.dot(dir) < 0.18) setView(isCarrier(pk) && pk.faces[face].hip ? (face === 'hip_left' ? 'right' : 'left') : pk.faces[face].hip ? face.replace('hip_', '') : face === 'bottom' ? 'under' : face === 'lid' ? 'three' : ['front', 'placard', 'flap'].includes(face) ? 'three' : face);
+    if (n.dot(dir) < 0.18) setView(isCarrier(pk) && pk.faces[face].hip ? (face === 'hip_left' ? 'right' : 'left') : pk.faces[face].hip ? face.replace('hip_', '') : face === 'bottom' ? 'under' : face === 'lid' ? 'three' : ['front', 'placard', 'flap', 'main'].includes(face) ? 'three' : face);
   }
 
   // ------------------------------------------------------------ picking and dragging
@@ -457,7 +461,7 @@ export function createStage(viewport, hooks) {
     raycaster.setFromCamera(new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1), camera);
     return e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom;
   }
-  // The pouch at a point on screen, or what opens on a duffel there.
+  // The pouch at a point on screen, or what opens there.
   function touched(e) {
     rayFrom(e);
     const hit = raycaster.intersectObjects([...pouchRoots.values(), root.children[0]], true)[0];
@@ -467,14 +471,20 @@ export function createStage(viewport, hooks) {
     return { part: partAt(hooks.pack(), hit) };
   }
   const pick = (e) => touched(e).p;
-  // The lid or the zipped pouch of a duffel, whichever is where the ray first meets the bag.
+  // The lid or the zipped pouch of a duffel, or the front of a pack, whichever is where the ray first meets the bag.
   function partAt(pk, hit) {
+    if (isClam(pk)) return hit && unzipsAt(pk, hit.point) ? 'main' : null;
     if (!isDuffel(pk)) return null;
     const part = hit && opensAt(pk, hit.point);
     if (part || pk.open.lid) return part;
     // The handles over a shut lid count as part of it.
     const grip = raycaster.intersectObject(root.children[1], true)[0];
     return grip && grip.point.y > pk.dims.h ? 'lid' : null;
+  }
+  // Closed, that is the pack's front above the hinge. Open, it is the front on the floor and all that shows inside.
+  function unzipsAt({ dims: { w, h, d }, clam: { foot, zip }, open }, q) {
+    if (!open.main) return q.z > zip && q.y > foot;
+    return q.z > zip + 0.4 ? q.y < foot + 4 : Math.abs(q.x) < w / 2 - 0.9 && q.y > foot + 0.8 && q.y < h - 0.8 && q.z > -d / 2 + 0.5;
   }
   function opensAt(pk, q) {
     const { dims: { w, h, d }, pouch, cover, open, mid, hinge } = pk;
@@ -556,7 +566,7 @@ export function createStage(viewport, hooks) {
     const part = partAt(pk, raycaster.intersectObject(root.children[0], true)[0]);
     if (!part || pk.open[part]) return null;
     const face = Object.values(pk.faces).find((g) => g.when?.[0] === part && g.when[1]);
-    return takes(face, def) && !(part === 'door' && takes(pk.faces[pk.pouch.face], def)) ? part : null;
+    return face && takes(face, def) && !(part === 'door' && takes(pk.faces[pk.pouch.face], def)) ? part : null;
   }
 
   function moveDrag(e) {

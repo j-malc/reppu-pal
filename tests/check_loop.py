@@ -17,6 +17,7 @@ def run(t):
     packing(t)
     desktop(t)
     small_packs(t)
+    unzipping(t)
     link(t)
 
 
@@ -66,7 +67,7 @@ def phone(t):
     size = measures()
     tab('shelf')
     names = page.evaluate("[...document.querySelectorAll('.card:not([hidden])')].map((c) => c.dataset.type)")
-    t.ok('only hook-backed gear is offered for a duffel', len(names) == 6 and all(n.startswith(('trinket_', 'organizer_')) for n in names), names)
+    t.ok('only hook-backed gear is offered for a duffel', len(names) == 8 and all(n.startswith(('trinket_', 'organizer_', 'med_organizer_')) for n in names), names)
     page.click('.card[data-type=trinket_10x15]')
     skip(page, 1000)
     got = pouches(page)
@@ -221,7 +222,7 @@ def small_packs(t):
         page.keyboard.press('7')
         skip(page, 1000)
         t.shot(page, pack + '-under')
-        t.ok(f'{pack}: what does not go on it is not offered', page.locator('.card:not([hidden])').count() == 2)
+        t.ok(f'{pack}: what does not go on it is not offered', page.locator('.card:not([hidden])').count() == 3)
 
     # An Askare has two channels on both sides of its loop field, and on its own two sides.
     choose(page, 'askare_7')
@@ -247,6 +248,90 @@ def small_packs(t):
         t.ok(f'rintamus: a pouch dragged to that side lands there ({side})', pouches(page)[-1]['face'] == side, pouches(page))
 
 
+def unzipping(t):
+    """Packs whose front folds down: what is inside, what is on the front, and getting from one to the other."""
+    page = t.open(**DESKTOP)
+    size = lambda: page.evaluate("document.querySelector('#totals').textContent").split('Size')[1]
+    tip = lambda: page.evaluate("async () => { const s = await import('./src/store.js'); return s.pack().front?.at(s.pack().front.long).z ?? null; }")
+
+    choose(page, 'niukka_20')
+    closed = size()
+    t.ok('a Niukka starts closed', not page.is_checked('#open-main') and tip() is None)
+    opens = spots(page, 'pointer')
+    page.mouse.click(*opens[len(opens) // 2])
+    skip(page, 1000)
+    t.ok('a click on its front folds that down', bag(page)['main'] is True and tip() > 30, bag(page))
+    t.ok('which does not make it bigger', size() == closed, size())
+    t.shot(page, 'niukka-open')
+    # The front lies nearest.
+    page.mouse.click(*spots(page, 'pointer')[-1])
+    skip(page, 1000)
+    t.ok('and one on that folds it up again', bag(page)['main'] is False, bag(page))
+    page.check('#open-main')
+    t.ok('there is nothing to stick things to in it', page.locator('.card[data-type^=med_organizer]:not([hidden])').count() == 0)
+    page.click('.card[data-type=zipped_gp_2x2]')
+    skip(page, 1000)
+    t.ok('something underneath leaves it open', [p['face'] for p in pouches(page)] == ['bottom'] and bag(page)['main'] is True, bag(page))
+    page.click('.card[data-type=rintamus_clip]')
+    skip(page, 1000)
+    t.ok('what goes on the front closes it', pouches(page)[-1]['face'] == 'front' and bag(page)['main'] is False, bag(page))
+    page.click('#undo')
+    t.ok('and undo opens it again', bag(page)['main'] is True and len(pouches(page)) == 1, bag(page))
+    page.locator('#patches button').nth(2).click()
+    t.ok('picking a patch closes it, to show that', bag(page)['main'] is False, bag(page))
+    # Nothing goes inside a Niukka, so what is dragged over its front doesn't open it.
+    skip(page, 1000)
+    c = page.locator('.card[data-type=multitool_pouch]')
+    c.scroll_into_view_if_needed()
+    c = c.bounding_box()
+    drag(page, (c['x'] + 40, c['y'] + 40), opens[len(opens) // 2])
+    t.ok('and nothing dragged over it does', bag(page)['main'] is False, bag(page))
+
+    choose(page, 'medic_18')
+    t.ok('a Medic pack starts open, with organizers inside', bag(page)['main'] is True and [p['face'] for p in pouches(page)].count('main') == 3, bag(page))
+    t.none('nothing is on top of anything else', page.evaluate(OVER))
+    t.none('and that is nothing to warn about', page.locator('#problems li').all_inner_texts())
+    t.shot(page, 'medic-open')
+    page.keyboard.press('2')
+    skip(page, 1000)
+    t.shot(page, 'medic-open-front')
+    held = pouches(page)
+    page.uncheck('#open-main')
+    skip(page, 1000)
+    t.ok('closing it keeps what is in it', pouches(page) == held)
+    t.shot(page, 'medic-closed')
+    page.locator('#pouch-list .item button', has_text='Med organizer').first.click()
+    skip(page, 1000)
+    t.ok('picking something inside opens it', bag(page)['main'] is True and page.is_visible('#actions'))
+    for _ in range(3):
+        page.locator('#pouch-list .item button', has_text='Med organizer').first.click() if not page.is_visible('#actions') else None
+        page.keyboard.press('Delete')
+    page.uncheck('#open-main')
+    for _ in range(2):
+        page.click('.card[data-type=med_organizer_15x15]')
+    got = [p for p in pouches(page) if p['face'] == 'main']
+    t.ok('two square ones go in there one above the other', bag(page)['main'] is True and len(got) == 2 and got[0]['col'] == got[1]['col'], got)
+    page.click('.card[data-type=lidded_gp_3x4]')
+    t.ok('a pouch goes on its front, and closes it', pouches(page)[-1]['face'] == 'front' and bag(page)['main'] is False, pouches(page)[-1])
+    page.keyboard.press('Escape')
+    page.keyboard.press('2')
+    skip(page, 1000)
+    t.shot(page, 'medic-front')
+    # Dragged onto the front, something that sticks to loop opens it and lands inside.
+    page.locator('#pouch-list .item button', has_text='Med organizer').first.click()
+    page.keyboard.press('Delete')
+    page.uncheck('#open-main')
+    skip(page, 1000)
+    c = page.locator('.card[data-type=med_organizer_15x15]')
+    c.scroll_into_view_if_needed()
+    c = c.bounding_box()
+    n = len(pouches(page))
+    opens = spots(page, 'pointer')
+    drag(page, (c['x'] + 40, c['y'] + 40), opens[0])
+    t.ok('an organizer dragged onto its front opens it and lands inside', len(pouches(page)) == n + 1 and pouches(page)[-1]['face'] == 'main' and bag(page)['main'] is True, bag(page))
+    t.none('beside what is there', page.evaluate(OVER))
+
+
 def link(t):
     """Opening a lid in someone else's bag is only looking."""
     page = visit(t, '#v1/keikka-50.black.none.false.false/trinket-15x20.orange.lid-in.0.3.t/organizer-x2.black.door.2.1')
@@ -257,6 +342,14 @@ def link(t):
     t.ok('and is no change to the link', '#v1/' in page.url and saved(page)['kits'] == [] and saved(page)['loadouts']['keikka_50']['pouches'] != lo['pouches'], page.url)
     page = visit(t, '#v1/keikka-80.green.none.true.true/trinket-10x15.orange.lid-in.3.3.t/trinket-10x15.orange.lid-in.3.3.t')
     t.none('two in one place are moved apart', page.evaluate(OVER))
+    # One from before the Niukka opened, and one that is open.
+    lo = shown(visit(t, '#v2/niukka-20.brown.under.happy-black/zipped-gp-2x2.black.bottom.0.0'))[1]
+    t.ok('an older link to a Niukka brings it closed', lo['main'] is False and lo['patch'] == 'happy_black' and len(lo['pouches']) == 1, lo)
+    page = visit(t, '#v2/medic-18.m05.under.none.true/med-organizer-25x12.white.main.0.0/tourniquet-pouch.m05.left.1.1')
+    lo = shown(page)[1]
+    t.ok('a link brings a Medic pack open, with what is inside', lo['main'] is True and [p['face'] for p in lo['pouches']] == ['main', 'left'] and lo['pouches'][0]['color'] == 'white', lo)
+    page.uncheck('#open-main')
+    t.ok('and closing it is no change to the link', '#v2/' in page.url and saved(page)['kits'] == [], page.url)
     # The corner of a Hatka is counted twice where it meets the front: a link can't put two things there.
     page = visit(t, '#v2/hatka-12.black.under.none/mag-ot-pistol.black.front.5.3/mag-ot-pistol.black.corner-right.0.4')
     lo = shown(page)[1]

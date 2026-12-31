@@ -12,7 +12,8 @@ import { buildDuffel } from './duffel.js';
 import { buildSmall } from './smallpacks.js';
 import { hostSurface } from './mounted.js';
 import { buildHarness } from './harness.js';
-import { buildDayDetails, buildDayHarness, buildHatka } from './daypack.js';
+import { buildDayHarness, buildHatka, buildKahakka } from './daypack.js';
+import { buildClam, crossField } from './clamshell.js';
 import { LOOP, palsRow } from './webbing.js';
 import { flapSurface, floatingLid, lidFront, onFace, packBody } from './bodies.js';
 import { buildPaddedHarness, buildWebbingHarness } from './packharness.js';
@@ -245,10 +246,11 @@ function makePack(pk, ck) {
   const web = fabric(ck, 'web');
   const palsWeb = webbingFor(pk, ck, 'pals');
   const tack = fabric(ck, 'tack');
-  g.add(body.mesh(fabric(ck, 'pack'), 0.95));
+  g.add(body.mesh(fabric(ck, 'pack'), 0.95, pk.open?.main ? pk.clam.zip : undefined));
 
   if (pk.lid.type === 'flap') buildFlap(pk, ck, g);
-  if (pk.style) buildDayDetails(pk, ck, g);
+  if (pk.clam) buildClam(pk, ck, g);
+  else if (pk.style) buildKahakka(pk, ck, g);
   if (pk.lid.type === 'floating') {
     g.add(floatingLid(pk).mesh(fabric(ck, 'lid'), 0.9));
     if (pk.lid.style === 'bungee') buildBungee(pk, ck, g);
@@ -264,41 +266,12 @@ function makePack(pk, ck) {
     }
   }
 
-  const front = lidFront(pk);
-  const lf = pk.loopField;
-  g.add(slab(lidPlate(pk), 0, lf.y, lf.w, lf.h, -0.9, LOOP, fabric(ck, pk.print?.includes('loop') ? 'printloop' : 'loop', lf.colors)));
-  // Sewn down all around, and corner to corner where it is a big one.
-  const plate = lidPlate(pk);
-  const thread = fabric(ck, 'groove', lf.colors);
-  const seam = (ax, ay, bx, by) => stitches(g, (t) => plate(lerp(ax, bx, t), lf.y + lerp(ay, by, t)), Math.hypot(bx - ax, by - ay), LOOP - 0.03, thread);
-  const [ex, ey] = [lf.w / 2 - 0.35, lf.h / 2 - 0.35];
-  for (const s of [-1, 1]) {
-    seam(-ex, s * ey, ex, s * ey);
-    seam(s * ex, -ey, s * ex, ey);
-    if (lf.crossed) seam(-s * ex, -ey, s * ex, ey);
-  }
-  if (lf.through) seam(-lf.w / 2, lf.through - lf.h / 2, lf.w / 2, lf.through - lf.h / 2);
-  // A narrow label folded into its right edge, reading upward. Like the big one, it has a plain bar for the lettering.
-  if (lf.tag) {
-    const [x, y] = [lf.w / 2 + 0.45, lf.y + lf.h / 2 - 2.7];
-    const on = bridge(front, x, y, 1.2, 4.4);
-    g.add(slab(on, x, y, 1.2, 4.4, -0.2, 0.1, plain(ck === 'multicam' ? '#2a2a2c' : '#454140', 0.9)));
-    g.add(slab(on, x + 0.08, y, 0.26, 3.4, 0, 0.12, plain('#a8a19a', 0.9)));
-  }
-  // Small woven label without the name. Unless a pack has its own look: tan on M05, black on the rest.
-  if (pk.label) {
-    const { w: lw, h: lh, ...tan } = pk.labelLook ?? { w: 5, h: 2.7, m05: '#7a6643' };
-    const on = bridge(front, 0, pk.label, lw, lh);
-    g.add(slab(on, 0, pk.label, lw, lh, -0.4, 0.08, fabric(ck, 'tack')));
-    g.add(slab(on, 0, pk.label, lw - 0.6, lh - 0.6, 0, 0.15, plain(tan[ck] ?? '#1b1b1c', 0.9)));
-    // White thread where the lettering is, as plain bars.
-    const thread = plain(tan[ck] ? '#cfc6b2' : '#c9c7c1', 0.9);
-    for (const [y, wide, tall] of [[0.14, 0.56, 0.1], [-0.1, 0.34, 0.05], [-0.22, 0.28, 0.05]]) g.add(slab(on, 0, pk.label + y * lh, wide * lw, tall * lh, 0.1, 0.17, thread));
-  }
+  // Folded down, it lies on what is sewn to it.
+  if (!pk.faces.front.shut) loopAndLabel(pk, ck, g);
 
   for (const [face, grid] of Object.entries(pk.faces)) {
-    // Hip belts bring their own webbing, and side pockets have none.
-    if (grid.hip || grid.pocket) continue;
+    // Hip belts bring their own webbing, and side pockets and loop have none.
+    if (grid.hip || grid.pocket || grid.loop || grid.shut) continue;
     const u0 = gridU0(grid);
     for (let r = 0; r < grid.rows; r++) {
       if (grid.gap?.includes(r)) continue;
@@ -306,7 +279,7 @@ function makePack(pk, ck) {
       if (face === 'lid') {
         const s = flapSurface(pk);
         palsRow(g, (u) => s.at(s.zToB(-y), u0 + u), grid.columns, palsWeb, tack);
-      } else palsRow(g, (u) => onFace(pk, face, u0 + u, y), grid.columns, palsWeb, tack, 0.4, grid.tail, pk.straps.filter((k) => k.underRows && k.face === face).map((k) => k.u - u0));
+      } else palsRow(g, (u) => onFace(pk, face, u0 + u, y), grid.columns, palsWeb, tack, grid.head, grid.tail, pk.straps.filter((k) => k.underRows && k.face === face).map((k) => k.u - u0));
     }
   }
 
@@ -338,6 +311,41 @@ function makePack(pk, ck) {
   if (!pk.faces.bottom) for (const s of pk.straps) if (s.type === 'lid') for (const z of [-0.29 * d, 0.29 * d])
     g.add(sewn((t) => onFace(pk, 'bottom', s.u + (t - 0.5) * 6.1, z), PALS.webbing, 0.05, (k) => (k > 2 && k < 10 ? 0.24 : 0.14), web, 12));
   return { body: bake(g), harness: bake(harness) };
+}
+
+// The field of loop on the lid or the front, with the small label beside or below it.
+function loopAndLabel(pk, ck, g) {
+  const front = lidFront(pk);
+  const lf = pk.loopField;
+  g.add(lf.cross ? crossField(lidPlate(pk), lf, ck) : slab(lidPlate(pk), 0, lf.y, lf.w, lf.h, -0.9, LOOP, fabric(ck, pk.print?.includes('loop') ? 'printloop' : 'loop', lf.colors)));
+  // Sewn down all around, and corner to corner where it is a big one.
+  const plate = lidPlate(pk);
+  const thread = fabric(ck, 'groove', lf.colors);
+  const seam = (ax, ay, bx, by) => stitches(g, (t) => plate(lerp(ax, bx, t), lf.y + lerp(ay, by, t)), Math.hypot(bx - ax, by - ay), LOOP - 0.03, thread);
+  const [ex, ey] = [lf.w / 2 - 0.35, lf.h / 2 - 0.35];
+  for (const s of [-1, 1]) {
+    seam(-ex, s * ey, ex, s * ey);
+    seam(s * ex, -ey, s * ex, ey);
+    if (lf.crossed) seam(-s * ex, -ey, s * ex, ey);
+  }
+  if (lf.through) seam(-lf.w / 2, lf.through - lf.h / 2, lf.w / 2, lf.through - lf.h / 2);
+  // A narrow label folded into its right edge, reading upward. Like the big one, it has a plain bar for the lettering.
+  if (lf.tag) {
+    const [x, y] = [lf.w / 2 + 0.45, lf.y + lf.h / 2 - 2.7];
+    const on = bridge(front, x, y, 1.2, 4.4);
+    g.add(slab(on, x, y, 1.2, 4.4, -0.2, 0.1, plain(ck === 'multicam' ? '#2a2a2c' : '#454140', 0.9)));
+    g.add(slab(on, x + 0.08, y, 0.26, 3.4, 0, 0.12, plain('#a8a19a', 0.9)));
+  }
+  // Small woven label without the name. Unless a pack has its own look: tan on M05, black on the rest.
+  if (pk.label) {
+    const { w: lw, h: lh, ...tan } = pk.labelLook ?? { w: 5, h: 2.7, m05: '#7a6643' };
+    const on = bridge(front, 0, pk.label, lw, lh);
+    g.add(slab(on, 0, pk.label, lw, lh, -0.4, 0.08, fabric(ck, 'tack')));
+    g.add(slab(on, 0, pk.label, lw - 0.6, lh - 0.6, 0, 0.15, plain(tan[ck] ?? '#1b1b1c', 0.9)));
+    // White thread where the lettering is, as plain bars.
+    const thread = plain(tan[ck] ? '#cfc6b2' : '#c9c7c1', 0.9);
+    for (const [y, wide, tall] of [[0.14, 0.56, 0.1], [-0.1, 0.34, 0.05], [-0.22, 0.28, 0.05]]) g.add(slab(on, 0, pk.label + y * lh, wide * lw, tall * lh, 0.1, 0.17, thread));
+  }
 }
 
 const patchMats = new Map();

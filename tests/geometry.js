@@ -44,20 +44,38 @@ export function loose() {
   return result();
 }
 
-// One pack: in every color, then with each pouch on each face, next to a side pouch, with the lid
+// One pack: in every color, open and closed if it unzips, then with each pouch on each face, next to a side pouch, with the lid
 // straps routed either way.
 export function pack(id) {
-  const { look, result } = inspector();
-  const pk = PACKS[id];
+  const { look, problems, result } = inspector();
+  const base = PACKS[id];
+  const pk = setUp(base, { pouches: [] });
   for (const packColor of colorsOf(pk)) lookAtPack(look, `${id} in ${packColor}`, pk, { ...DEFAULT_LOADOUTS[id], packColor });
+  if (base.opens) for (const packColor of colorsOf(base)) {
+    const lo = { packColor, main: true, pouches: [] };
+    const open = setUp(base, lo);
+    lookAtPack(look, `${id} in ${packColor}, open`, open, lo);
+    const [size, was] = [open, pk].map((k) => loadoutBox(k, lo).getSize(new Vector3()));
+    if (!size.equals(was)) problems.add(`${id}: measures ${size.toArray()} open and ${was.toArray()} closed`);
+    if (packColor === colorsOf(base)[0]) lookAtFaces(look, `${id}, open`, open, lo);
+  }
+  if (base.opens && base.faces.bottom) {
+    // With something underneath, the front hangs down to the floor.
+    const lo = { packColor: 'black', main: true, pouches: [{ id: 1, type: 'zipped_gp_3x3', color: 'black', face: 'bottom', ...clampAnchor(base.faces.bottom, POUCHES.zipped_gp_3x3, 1, 0) }] };
+    const open = setUp(base, lo);
+    lookAtPack(look, `${id} open, with a pouch underneath`, open, lo);
+    const { y } = open.front.at(open.front.long);
+    const floor = loadoutBox(open, lo).min.y;
+    if (Math.abs(y - floor) > 0.5) problems.add(`${id}: its front ends at ${y.toFixed(1)} cm, and the floor is at ${floor.toFixed(1)}`);
+  }
   for (const [type, def] of Object.entries(POUCHES)) {
     if (!suits(pk, def)) continue;
     for (const face of clipsOn(def) ? ['front'] : Object.keys(pk.faces)) {
-      if (!takes(pk.faces[face], def)) continue;
+      if (!takes(pk.faces[face], def) || pk.faces[face].shut) continue;
       // In a side pocket and outside it.
       for (const at of pk.faces[face].pocket ? pocketSpots(pk.faces[face], def) : [1]) for (const lidRouting of ['under', 'over']) {
         const pouches = [{ id: 1, type, color: 'black', face, ...clampAnchor(pk.faces[face], def, at, 0) }];
-        if (pk.faces.right && face !== 'right') pouches.push({ id: 2, type: 'side_pouch_4l', color: 'black', face: 'right', ...clampAnchor(pk.faces.right, POUCHES.side_pouch_4l, 0, 0) });
+        if (pk.faces.right && face !== 'right' && takes(pk.faces.right, POUCHES.side_pouch_4l)) pouches.push({ id: 2, type: 'side_pouch_4l', color: 'black', face: 'right', ...clampAnchor(pk.faces.right, POUCHES.side_pouch_4l, 0, 0) });
         const lo = { packColor: 'black', patch: null, lidRouting, pouches };
         look(`${id} with ${type} on ${face}, straps ${lidRouting}`, buildStraps(pk, lo), true);
         look(`${type} on ${id} ${face}, straps ${lidRouting}`, buildMounted(pk, pouches[0], lo));

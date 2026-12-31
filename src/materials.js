@@ -516,6 +516,15 @@ export function coated(color, open) {
   return m;
 }
 
+// Clear plastic: hardly there but for what it reflects.
+let pane = null;
+export function clear() {
+  if (pane) return pane;
+  pane = new THREE.MeshStandardMaterial({ color: '#dfe6ea', roughness: 0.12, transparent: true, opacity: 0.1, depthWrite: false });
+  pane.onBeforeCompile = (shader) => { shader.fragmentShader = shader.fragmentShader.replace('#include <opaque_fragment>', '#include <opaque_fragment>\n\tgl_FragColor.a = min( 1.0, gl_FragColor.a + 1.2 * dot( totalSpecular, vec3( 0.333 ) ) );'); };
+  return pane;
+}
+
 // Zipper paint, and the light fleck in the dark braided pull cord, from product photos.
 const ZIPPER = { black: '#242426', green: '#615f4e', brown: '#84714f', m05: '#50543f', multicam: '#84714f' };
 const ZIP_FLECK = { black: '#3c3c40', green: '#5b5c53', brown: '#6d5f52', m05: '#54574b', multicam: '#6d5f52' };
