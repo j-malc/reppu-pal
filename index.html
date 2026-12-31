@@ -41,6 +41,40 @@ addEventListener('error', function (e) {
   }
 }
 </script>
+<!-- Every module, so that they load at once and not a few at a time as each is found to need the next. -->
+<link rel="modulepreload" href="vendor/three/build/three.module.js">
+<link rel="modulepreload" href="vendor/three/examples/jsm/controls/OrbitControls.js">
+<link rel="modulepreload" href="src/main.js">
+<link rel="modulepreload" href="src/belts.js">
+<link rel="modulepreload" href="src/bodies.js">
+<link rel="modulepreload" href="src/cache.js">
+<link rel="modulepreload" href="src/carrier.js">
+<link rel="modulepreload" href="src/chestharness.js">
+<link rel="modulepreload" href="src/daypack.js">
+<link rel="modulepreload" href="src/duffel.js">
+<link rel="modulepreload" href="src/fit.js">
+<link rel="modulepreload" href="src/gear.js">
+<link rel="modulepreload" href="src/harness.js">
+<link rel="modulepreload" href="src/hipbelt.js">
+<link rel="modulepreload" href="src/hookback.js">
+<link rel="modulepreload" href="src/layout.js">
+<link rel="modulepreload" href="src/materials.js">
+<link rel="modulepreload" href="src/models.js">
+<link rel="modulepreload" href="src/mount.js">
+<link rel="modulepreload" href="src/mounted.js">
+<link rel="modulepreload" href="src/packharness.js">
+<link rel="modulepreload" href="src/packs.js">
+<link rel="modulepreload" href="src/patches.js">
+<link rel="modulepreload" href="src/pouches.js">
+<link rel="modulepreload" href="src/shapes.js">
+<link rel="modulepreload" href="src/share.js">
+<link rel="modulepreload" href="src/smallpacks.js">
+<link rel="modulepreload" href="src/specialpouches.js">
+<link rel="modulepreload" href="src/stage.js">
+<link rel="modulepreload" href="src/store.js">
+<link rel="modulepreload" href="src/straps.js">
+<link rel="modulepreload" href="src/ui.js">
+<link rel="modulepreload" href="src/webbing.js">
 </head>
 <body>
 <p id="notice" role="alert"></p>
