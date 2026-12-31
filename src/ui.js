@@ -13,6 +13,7 @@ const GUESSED = {
   footprint: (def) => `webbing footprint ${def.footprint.join(' × ')}`,
   d: (def) => `${def.dims.d} cm thick when packed`,
   hook: (def) => `${def.hook.join(' × ')} cm of hook on its back`,
+  volume: (def) => `${def.volume} L, from its size`,
 };
 // What opens on a duffel bag.
 const OPENS = [['lid', 'Lid'], ['door', 'Zipped pouch']];
@@ -135,10 +136,11 @@ export function createUI(actions, thumbnail) {
       for (const [type, def] of Object.entries(POUCHES)) {
         if (def.style !== style) continue;
         const short = def.name.replace(/^(Lidded|Zipped) GP |^Side pouch |^Trinket pouch |^Elastic organizer /, '');
-        const card = el('button', { type: 'button', className: 'card', title: `Add ${def.name}`, dataset: { type }, aria: { label: `Add ${def.name}${def.volume ? `, ${def.volume} litres` : ''}` } },
+        const guessed = def.est.includes('volume');
+        const card = el('button', { type: 'button', className: 'card', title: `Add ${def.name}`, dataset: { type }, aria: { label: `Add ${def.name}${def.volume ? `, ${guessed ? 'about ' : ''}${def.volume} litres` : ''}` } },
           el('span', { className: 'thumb' }, el('img', { alt: '', draggable: false })),
           el('b', {}, short.replace(/^(\d+)x(\d+)$/, '$1 × $2').replace(/ (hip|chest) pack/, '').replace('Trifold ', '').replace(' pouch, horizontal', '').replace('mag pouch', 'mag')),
-          def.volume && !/\dL/.test(def.name) ? el('small', {}, `${def.volume} L`) : null);
+          def.volume && !/\dL/.test(def.name) ? el('small', {}, `${guessed ? '~' : ''}${def.volume} L`) : null);
         wireCard(card, type);
         cards.append(card);
       }

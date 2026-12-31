@@ -39,6 +39,8 @@ export function pouches() {
     need(key, [w, h, d].every((v) => within(v, 1, 60)), `dims are ${w} x ${h} x ${d} cm`);
     need(key, within(p.weight, 10, 2000), `weight is ${p.weight} g`);
     need(key, p.only === undefined || p.only === 'pack' || p.only === 'belt', `only is ${p.only}`);
+    // What is inside a duffel is in the bag's own volume.
+    need(key, !!sticks(p) !== ('volume' in p), sticks(p) ? 'its volume would count twice' : 'no volume');
     // Savotta gives some pouches a volume a little over width x height x depth; soft bags bulge.
     if ('volume' in p) need(key, within(p.volume, 0.1, (w * h * d) / 1000 * 1.25), `${p.volume} L does not go in ${w} x ${h} x ${d} cm`);
     need(key, Array.isArray(p.est), 'no est list');

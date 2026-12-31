@@ -107,7 +107,7 @@ zipped_gp_4x3: {
   footprint: [4, 3],             // webbing columns and rows it takes up
   palsTop: 0.3,                  // from its top edge down to its first webbing row
   backRows: [1, 2, 3, 5],        // webbing rows on its own back
-  volume: 2.2,                   // liters; leave out if unknown
+  volume: 2.2,                   // liters; if unknown, w x h x d / 1000, and 'volume' in est
   weight: 175,
   zipDrop: 8,                    // how far the zip runs down each side
   est: ['palsTop'],              // the numbers above that are guesses
@@ -155,7 +155,7 @@ Check it with `python3 tests/render.py example_35` and `python3 tests/run.py dat
 
 ## What is measured and what is guessed
 
-Outside sizes, volumes, weights and most webbing counts are the ones Savotta publishes. The rest, such as how high the webbing starts and where the straps and buckles sit, is scaled from product photos. Expect that to be a centimeter or two off, and sewn gear to vary about as much.
+Outside sizes, weights, most volumes and most webbing counts are the ones Savotta publishes. Where it gives a pouch no volume, that is width x height x depth. The rest, such as how high the webbing starts and where the straps and buckles sit, is scaled from product photos. Expect that to be a centimeter or two off, and sewn gear to vary about as much.
 
 The guesses are named in each item's `est` list in `src/gear.js`, and in the app under About. Fit warnings can only be as good as those numbers, so check anything tight before buying it.
 

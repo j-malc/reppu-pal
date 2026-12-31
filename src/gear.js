@@ -592,7 +592,8 @@ function hung(of, more) {
 // `mount: 'straps'` marks gear that clips to the pack's compression straps instead of its webbing, and
 // `mount: 'loop'` gear that sticks to hook-and-loop.
 // `only` limits gear to packs or to belts. `colors` is what it comes in, if not everything.
-// Items with no `volume` are ones Savotta doesn't give a volume for.
+// Where Savotta gives no `volume`, it is width x height x depth, which is what its own figures come to within a tenth or so,
+// and `est` says so. What goes inside a duffel has none: its liters are the bag's already.
 export const POUCHES = {
   lidded_gp_3x4: {
     name: 'Lidded GP 3x4',
@@ -777,8 +778,9 @@ export const POUCHES = {
     footprint: [2, 4],
     palsTop: 1.1,
     backRows: [1, 3, 5],
+    volume: 0.5,
     weight: 95,
-    est: [],
+    est: ['volume'],
   },
   mag_2_ar15: {
     name: '2-mag pouch AR15',
@@ -787,8 +789,9 @@ export const POUCHES = {
     footprint: [2, 3],
     palsTop: 2.7,
     backRows: [1, 3, 5],
+    volume: 0.75,
     weight: 100,
-    est: [],
+    est: ['volume'],
   },
   mag_2_ak: {
     name: '2-mag pouch AK',
@@ -797,8 +800,9 @@ export const POUCHES = {
     footprint: [2, 4],
     palsTop: 4.7,
     backRows: [1, 3, 5],
+    volume: 0.9,
     weight: 115,
-    est: [],
+    est: ['volume'],
   },
   mag_2_ar10: {
     name: '2-mag pouch AR10',
@@ -807,8 +811,9 @@ export const POUCHES = {
     footprint: [2, 3],
     palsTop: 4.1,
     backRows: [1, 2, 3],
+    volume: 0.8,
     weight: 105,
-    est: [],
+    est: ['volume'],
   },
   mag_ot_rifle: {
     name: 'OT mag pouch AR15-AK',
@@ -817,9 +822,10 @@ export const POUCHES = {
     footprint: [2, 3],
     palsTop: 0.9,
     backRows: [1, 2, 3],
+    volume: 0.35,
     weight: 80,
     openTop: true,
-    est: [],
+    est: ['volume'],
   },
   mag_ot_pistol: {
     name: 'OT mag pouch pistol',
@@ -828,9 +834,10 @@ export const POUCHES = {
     footprint: [1, 2],
     palsTop: 1,
     backRows: [1, 2],
+    volume: 0.15,
     weight: 38,
     openTop: true,
-    est: [],
+    est: ['volume'],
   },
   multitool_pouch: {
     name: 'Multitool pouch',
@@ -839,8 +846,9 @@ export const POUCHES = {
     footprint: [1, 2],
     palsTop: 0.6,
     backRows: [1],
+    volume: 0.15,
     weight: 45,
-    est: [],
+    est: ['volume'],
   },
   etool_pouch: {
     name: 'Trifold E-tool pouch',
@@ -849,8 +857,9 @@ export const POUCHES = {
     footprint: [2, 2],
     palsTop: 3.5,
     backRows: [1, 2, 3],
+    volume: 2.8,
     weight: 150,
-    est: [],
+    est: ['volume'],
   },
   dump_pouch: {
     name: 'Dump pouch',
@@ -870,8 +879,9 @@ export const POUCHES = {
     footprint: [4, 2],
     palsTop: 0.5,
     backRows: [1, 2, 3],
+    volume: 1.45,
     weight: 85,
-    est: [],
+    est: ['volume'],
   },
   // Hook-backed gear sticks to loop instead of webbing. `hook` is the panel of hook on its back, and `loops` how
   // many big loops an organizer has.
