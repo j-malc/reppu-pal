@@ -645,11 +645,13 @@ function openPouch(g, pk, ck, s) {
   for (const t of [0.02, 0.98]) { const { p, n } = band(t, -2.95, 0.7); slider(g, { p, n }, UP, p.clone().addScaledVector(n, 0.7).add(V3(0, -3, 0)), ck); }
   // Two mesh pockets side by side against the bag, two loops, and a D-ring between them.
   for (const side of [-1, 1]) {
-    // From the wall down and out to the tape in front of them, held back by the seam between the two.
+    // Flat against the bag from top to bottom, a little slack in the middle and sewn down along the bottom and both sides.
     const net = (a, b) => {
-      const full = Math.sin(Math.PI * clamp(side > 0 ? lerp(0.04, 0.9, a) : lerp(0.1, 0.96, a), 0, 1)) ** 0.5;
-      return pouchAt(side * 8.38 + lerp(-8.4, 8.4, a), lerp(1.05, 16.2 - 0.6 * Math.sin(Math.PI * a), b), -0.3 - 4.8 * b ** lerp(0.75, 1.35, full));
+      const slack = Math.sin(Math.PI * a) ** 0.6 * Math.sin(Math.PI * clamp(b, 0, 1) ** 0.8) ** 0.8;
+      return pouchAt(side * 8.38 + lerp(-8.4, 8.4, a), lerp(0.35, 16.2 - 0.6 * Math.sin(Math.PI * a), b), -4.95 + 0.8 * slack);
     };
+    // On the end of a bag, lining behind its lower corner, where the bag itself curves away.
+    if (pk.pouch.face === 'right') g.add(cut((a, b) => pouchAt(side * lerp(16, w / 2 + 0.25, side > 0 ? a : 1 - a), lerp(0.9, 3.4, b), -5.1), 1, 1, lining));
     g.add(cut(net, 20, 14, fabric(ck, 'net')));
     g.add(sewn((t) => ({ p: net(t, 0.98), n: fr.n.clone() }), 0.9, -0.1, 0.12, web, 20));
     g.add(ribbon([20.4, 19, 18, 17.6].map((y, k) => pouchAt(side * 9.5, y, -5.2 + 0.25 * k)), Array(4).fill(fr.n), fr.u, PALS.webbing, 0, 0.16, web));
