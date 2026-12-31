@@ -6,7 +6,7 @@ import re
 import threading
 import urllib.request
 
-from browser import choose, draw_shelf, profile, saved, skip, tick
+from browser import SHOTS, choose, draw_shelf, profile, saved, skip, tick
 from visit import NOTICE, STARTED, TOAST, put, visit
 
 SMALL = {'viewport': {'width': 1100, 'height': 600}}
@@ -97,7 +97,13 @@ def graphics(t):
     tick(page, 500)
     page.evaluate('restore()')
     skip(page)
-    t.ok('the view comes back as it was', ImageChops.difference(before, look()).getbbox() is None)
+    after = look()
+    change = ImageChops.difference(before, after)
+    if not t.ok('the view comes back as it was', change.getbbox() is None, f'{change.getbbox()} differs by up to {max(high for _, high in change.getextrema())}'):
+        # It has failed once on GitHub and passed when run again. The pictures show what differed.
+        SHOTS.mkdir(exist_ok=True)
+        before.save(SHOTS / 'failures-graphics-before.png')
+        after.save(SHOTS / 'failures-graphics-after.png')
     page.evaluate('lose()')
     skip(page)
     t.ok('a view that stays away is explained', 'Reload' in page.evaluate(NOTICE))
